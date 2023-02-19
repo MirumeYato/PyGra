@@ -1,3 +1,6 @@
+import sys
+# adding Folder_2/subfolder to the system path
+sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/lib')
 from acc_calc_lib import getAcc_std, getAcc_opt, getAcc_nb_sym, getAcc_numba, getAcc_nb_sym_opt
 import numpy as np
 from matplotlib import pyplot as plt
