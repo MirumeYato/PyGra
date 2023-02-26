@@ -1,6 +1,6 @@
 import sys
 # adding Folder_2/subfolder to the system path
-sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/lib')
+sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/debug')
 from acc_calc_lib import getAcc_std, getAcc_opt, getAcc_nb_sym, getAcc_numba, getAcc_nb_sym_opt
 import numpy as np
 from matplotlib import pyplot as plt
@@ -108,44 +108,44 @@ if __name__ == "__main__":
     assert np.allclose(a_std, a_nb_sym)
     assert np.allclose(a_std, a_nb_sym_opt)
 
-""" speed test Plots """
+    """ speed test Plots """
 
-""" for Time of simulation (N=200) """
-t_arr=np.arange(1,1002,500)
-t_arr2=np.arange(1,5002,500)
+    """ for Time of simulation (N=200) """
+    t_arr=np.arange(1,1002,500)
+    t_arr2=np.arange(1,5002,500)
 
-# It will take some time
-x_arr1=np.array([speed_test_nb(getAcc_std, 200,i,3,"std") for i in t_arr])
-x_arr2=np.array([speed_test_nb(getAcc_opt, 200,i,3,"opt") for i in t_arr2])
-x_arr3=np.array([speed_test_nb(getAcc_numba, 200,i,3,"nb") for i in t_arr2])
-x_arr4=np.array([speed_test_nb(getAcc_nb_sym, 200,i,3,"nb") for i in t_arr2])
-x_arr5=np.array([speed_test_nb(getAcc_nb_sym_opt, 200,i,3,"nb") for i in t_arr2])
+    # It will take some time
+    x_arr1=np.array([speed_test_nb(getAcc_std, 200,i,3,"std") for i in t_arr])
+    x_arr2=np.array([speed_test_nb(getAcc_opt, 200,i,3,"opt") for i in t_arr2])
+    x_arr3=np.array([speed_test_nb(getAcc_numba, 200,i,3,"nb") for i in t_arr2])
+    x_arr4=np.array([speed_test_nb(getAcc_nb_sym, 200,i,3,"nb") for i in t_arr2])
+    x_arr5=np.array([speed_test_nb(getAcc_nb_sym_opt, 200,i,3,"nb") for i in t_arr2])
 
 
-plt.plot(t_arr,x_arr1.T[0],label="std")
-plt.plot(t_arr2,x_arr2.T[0],label="opt")
-plt.plot(t_arr2,x_arr3.T[0],label="nb")
-plt.plot(t_arr2,x_arr4.T[0],label="nb_sym")
-plt.plot(t_arr2,x_arr5.T[0],label="nb_sym_opt")
-plt.legend(loc='lower right')
-plt.savefig('../output/speed_test_time.png')
-plt.show()
+    plt.plot(t_arr,x_arr1.T[0],label="std")
+    plt.plot(t_arr2,x_arr2.T[0],label="opt")
+    plt.plot(t_arr2,x_arr3.T[0],label="nb")
+    plt.plot(t_arr2,x_arr4.T[0],label="nb_sym")
+    plt.plot(t_arr2,x_arr5.T[0],label="nb_sym_opt")
+    plt.legend(loc='lower right')
+    plt.savefig('../output/speed_test_time.png')
+    plt.show()
 
-""" for Number of bodies test (time of simulation = 1 step) """
-n_arr=np.append(np.arange(2,5003,500),np.array([10000]))
+    """ for Number of bodies test (time of simulation = 1 step) """
+    n_arr=np.append(np.arange(2,5003,500),np.array([10000]))
 
-# It will take some time
-x_arr1=np.array([speed_test_nb(getAcc_std, i,1,3,"std") for i in n_arr])
-x_arr2=np.array([speed_test_nb(getAcc_opt, i,1,3,"opt") for i in n_arr])
-x_arr3=np.array([speed_test_nb(getAcc_numba, i,1,3,"nb") for i in n_arr])
-x_arr4=np.array([speed_test_nb(getAcc_nb_sym, i,1,3,"nb") for i in n_arr])
-x_arr5=np.array([speed_test_nb(getAcc_nb_sym_opt, i,1,3,"nb") for i in n_arr])
+    # It will take some time
+    x_arr1=np.array([speed_test_nb(getAcc_std, i,1,3,"std") for i in n_arr])
+    x_arr2=np.array([speed_test_nb(getAcc_opt, i,1,3,"opt") for i in n_arr])
+    x_arr3=np.array([speed_test_nb(getAcc_numba, i,1,3,"nb") for i in n_arr])
+    x_arr4=np.array([speed_test_nb(getAcc_nb_sym, i,1,3,"nb") for i in n_arr])
+    x_arr5=np.array([speed_test_nb(getAcc_nb_sym_opt, i,1,3,"nb") for i in n_arr])
 
-plt.plot(n_arr,x_arr1.T[0],label="std")
-plt.plot(n_arr,x_arr2.T[0],label="opt")
-plt.plot(n_arr,x_arr3.T[0],label="nb")
-plt.plot(n_arr,x_arr4.T[0],label="nb_sym")
-plt.plot(n_arr,x_arr5.T[0],label="nb_sym_opt")
-plt.legend(loc='upper left')
-plt.savefig('../output/speed_test_n_bodies.png')
-plt.show()
+    plt.plot(n_arr,x_arr1.T[0],label="std")
+    plt.plot(n_arr,x_arr2.T[0],label="opt")
+    plt.plot(n_arr,x_arr3.T[0],label="nb")
+    plt.plot(n_arr,x_arr4.T[0],label="nb_sym")
+    plt.plot(n_arr,x_arr5.T[0],label="nb_sym_opt")
+    plt.legend(loc='upper left')
+    plt.savefig('../output/speed_test_n_bodies.png')
+    plt.show()
