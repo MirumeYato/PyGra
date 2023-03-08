@@ -235,7 +235,7 @@ softening: nb.float64) -> nb.types.Tuple((nb.float64[:, :], nb.float64[:, :], nb
     return ax,ay,az
 
 """
-    There are ways to write this function on C\C++ and than call it in python,
+    There are ways to write this function on C or C++ and than call it in python,
     but actually this way is not good. Reason for this is translation of
     data from C to python. Here below is example of usage this method
 """

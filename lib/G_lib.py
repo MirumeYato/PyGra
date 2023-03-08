@@ -10,10 +10,13 @@ import sys
 # adding Folder_2/subfolder to the system path
 sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/lib')
 from parallel_calc_lib import getAcc_numba, getPE_numba
+
+
 from typing import Type
 import numpy as np
 from tqdm import trange
 from time import sleep
+from matplotlib import pyplot as plt
 
 # General class for one object\\
 class G_body:
@@ -200,15 +203,32 @@ def get_Time_rel(bodies: G_bodies)->np.float64:
 def get_Vel_orb(bodies_1: G_body, bodies_2: G_body,sm_axis:np.float64=-1., ecc: np.float64 = 0.):
     """
     Calculated velocities in apoapsis for elleptic orbit with semi-major axis {sm_axis}  and eccentriciry {ecc}. 
-    By default sm_axis=1. [pc] and ecc=0.
+    By default sm_axis has auto-definition [pc] and ecc=0.
 
     We imply no bodies size and use only sum of mass for calculations  
     """
+    
+    distance:np.float64=np.sqrt(np.sum((bodies_1.get_mass_center()-bodies_2.get_mass_center())**2))
     if sm_axis==-1.:
-        sm_axis=np.sqrt(np.sum(bodies_1.get_mass_center()*bodies_1.get_mass_center()))/(1.+ecc)
+        # We get mass's center positions of each bodies and define distance between them as 2*sm_axis*(1+ecc)
+        sm_axis=distance/(1.+ecc)
     G:np.float64 = bodies_1.G
     M1:np.float64 = np.sum(bodies_1.mass)
     M2:np.float64 = np.sum(bodies_2.mass)
-    return np.sqrt(G* (2*M1+2*M2)*(1-ecc)/(sm_axis*(1+ecc)))
+
+    """
+    We interested to find velocities in center of mass system
+    in system with center in one of the bodies formula is:
+    v**2=G*(M1+M2)*(2/r-1/a), where r - relational distance between bodies
+    and a is semi-major axis for orbit in this relative system.
+    """
+
+    # We want to work in centr of mass system, where both bodies have unique orbits parameters. 
+    # v_i**2=G*M_c*(2/r-1/(a1+a2))
+    # if masses not equal, than orbits is not symmetrical. 
+    # If you want to get orbit parameters for bodies_2 - swap order in function argument. 
+    # Orbit parameters for bodies_1 is:
+
+    return np.sqrt(G* M1*M1/(M1+M2) *(2/distance-1/sm_axis))
    
    
