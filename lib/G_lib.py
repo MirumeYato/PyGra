@@ -200,35 +200,52 @@ def get_Time_rel(bodies: G_bodies)->np.float64:
     M_cl:np.float64 = np.sum(bodies.mass)
     return N/(25.5*np.log10(N/2))*np.sqrt(R_cl**(3)/(G*M_cl))
 
-def get_Vel_orb(bodies_1: G_body, bodies_2: G_body,sm_axis:np.float64=-1., ecc: np.float64 = 0.):
+def get_Vel_orb(bodies_1: G_body, bodies_2: G_body, ecc: np.float64 = 0.):
     """
-    Calculated velocities in apoapsis for elleptic orbit with semi-major axis {sm_axis}  and eccentriciry {ecc}. 
+    Calculates velocities in apocenter for elleptic orbit with semi-major axis {sm_axis}  and eccentriciry {ecc}. 
     By default sm_axis has auto-definition [pc] and ecc=0.
 
-    We imply no bodies size and use only sum of mass for calculations  
+    We imply no bodies size and use only sum of mass for calculations and distance between bodies.
+
+    We interested to find velocities in center of mass system
+    in system with center in one of the bodies formula is:
+        v**2=G*(M1+M2)*(2/r-1/a), where r - relational distance between bodies
+    and a is semi-major axis for orbit in this relative system.
+    
+
+    We want to work in centr of mass system, where both bodies have unique orbits parameters. 
+        v_i**2=G*(M1+M2)*(2/r-1/(a1+a2))/(Mi/Mj+1)**2
+    if masses not equal, than orbits is not symmetrical. 
+    If you want to get orbit parameters for bodies_2 - swap order in function argument. 
     """
     
     distance:np.float64=np.sqrt(np.sum((bodies_1.get_mass_center()-bodies_2.get_mass_center())**2))
-    if sm_axis==-1.:
-        # We get mass's center positions of each bodies and define distance between them as 2*sm_axis*(1+ecc)
-        sm_axis=distance/(1.+ecc)
+    G:np.float64 = bodies_1.G   
+    M1:np.float64 = np.sum(bodies_1.mass)
+    M2:np.float64 = np.sum(bodies_2.mass)
+
+    # We get mass's center positions of each bodies
+    # and define distance between them as (sm_axis_1+sm_axis_2)*(1+ecc) - apocenter 
+    # or perecenter if ecc < 0
+    sm_axis_1:np.float64 = distance/(1.+ecc)/(1.+M1/M2)
+    sm_axis_2:np.float64 = distance/(1.+ecc)/(1.+M2/M1)
+
+    # This function works only if ecc1 = ecc2 = ecc
+    print(f"Debug: Orbit parameters is sm_axis_1 = {sm_axis_1:.3}, sm_axis_2 = {sm_axis_1:.3}")
+    print(f" Eccetricity_1 = Eccetricity_2 = {ecc:.3}")
+    
+    # Orbit velocity vector lenth for bodies_1 is:
+    return np.sqrt(G* (M1+M2) / (M1/M2+1)**2 *(2/distance - 1/(sm_axis_1+sm_axis_2)))
+   
+def get_Period_orb(bodies_1: G_body, bodies_2: G_body,time_delta:np.float64, ecc: np.float64 = 0.):
+    # Work only in cases when ecc1 = ecc2 = ecc
     G:np.float64 = bodies_1.G
     M1:np.float64 = np.sum(bodies_1.mass)
     M2:np.float64 = np.sum(bodies_2.mass)
 
-    """
-    We interested to find velocities in center of mass system
-    in system with center in one of the bodies formula is:
-    v**2=G*(M1+M2)*(2/r-1/a), where r - relational distance between bodies
-    and a is semi-major axis for orbit in this relative system.
-    """
+    distance:np.float64=np.sqrt(np.sum((bodies_1.get_mass_center()-bodies_2.get_mass_center())**2))
 
-    # We want to work in centr of mass system, where both bodies have unique orbits parameters. 
-    # v_i**2=G*M_c*(2/r-1/(a1+a2))
-    # if masses not equal, than orbits is not symmetrical. 
-    # If you want to get orbit parameters for bodies_2 - swap order in function argument. 
-    # Orbit parameters for bodies_1 is:
-
-    return np.sqrt(G* M1*M1/(M1+M2) *(2/distance-1/sm_axis))
-   
-   
+    # full formula is 2*np.pi * np.sqrt( (sm_axis_1+sm_axis_2)**3 / (G*(M1+M2)) ) / time_delta, 
+    # where sm_axis is semi-major axis for each body in mass center
+    
+    return 2*np.pi * np.sqrt( (distance/(1.+ecc))**3 / (G*(M1+M2)) ) / time_delta
