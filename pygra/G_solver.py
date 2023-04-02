@@ -142,7 +142,8 @@ def g_ODE_scipy(t, u, G, softening, mass, n):
     return  np.array([dv, dx]).flatten() 
 
 
-def g_solver_scp(_method:str, mass: np.ndarray, pos: np.ndarray, vel: np.ndarray, N: int, dt: np.float64, G: np.float64, softening: np.float64, _rtol: np.float64 = 1e-13, _atol: np.float64 = 1e-13) -> np.ndarray:
+def g_solver_scp(_method:str, mass: np.ndarray, pos: np.ndarray, vel: np.ndarray, N: int, dt: np.float64,
+                  G: np.float64, softening: np.float64, _rtol: float = float(1e-13), _atol: float = float(1e-13)) -> np.ndarray:
     """ 
     methods  Explicit: 'DOP853','RK23', 'RK45', 'LSODA'
     Implicit : 'BDF', 'Radau'
