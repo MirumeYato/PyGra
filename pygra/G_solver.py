@@ -101,10 +101,10 @@ def g_solver_nbe(mass: np.ndarray, pos: np.ndarray, vel: np.ndarray, N: int, dt:
                  G: np.float64, softening: np.float64) -> tuple[np.ndarray, np.ndarray]:
     n=mass.shape[0]
     __mass:np.ndarray = mass.flatten()
-    pos_save = np.empty((n, 3, N))
-    vel_save = np.empty((n, 3, N))
-    pos_save[:,:,0] = pos
-    vel_save[:,:,0] = vel
+    pos_save = np.empty((N, n, 3))
+    vel_save = np.empty((N, n, 3))
+    pos_save[0,:,:] = pos
+    vel_save[0,:,:] = vel
 
     # Simulation Main Loop
     for i in trange(1,N):
@@ -117,10 +117,10 @@ def g_solver_nbe(mass: np.ndarray, pos: np.ndarray, vel: np.ndarray, N: int, dt:
         vel += 0.5*dt*getAcc_numba(pos, __mass, G, softening)
 
         # save positions
-        pos_save[:,:,i] = pos
-        vel_save[:,:,i] = vel
+        pos_save[i,:,:] = pos
+        vel_save[i,:,:] = vel
 
-    return np.transpose(pos_save, (2, 0, 1)), np.transpose(vel_save, (2, 0, 1))
+    return pos_save, vel_save
 
 """ SciPy solver """
 # this method is too slow, but should be very clear 
@@ -133,12 +133,11 @@ def g_ODE_scipy(t, u, G, softening, mass, n):
     acc = getAcc_numba(u[3*n:].reshape(n, 3), mass, G, softening)
     # last parameters is G,softening
     # For this release it is a constant   
-    
-    dx = u[:3*n]
+    dx = u[:3*n] # dr/dt = vel (where r={x,y,z}, vel={Vx,Vy,Vz})
     dv=np.empty(3*n)
-    dv[:3*n:3] = acc[:,0]
-    dv[1:3*n:3] = acc[:,1]
-    dv[2:3*n:3] = acc[:,2]
+    dv[:3*n:3] = acc[:,0]   # d(vel_x)/dt = acceleration_x 
+    dv[1:3*n:3] = acc[:,1]  # d(vel_y)/dt = acceleration_y 
+    dv[2:3*n:3] = acc[:,2]  # d(vel_z)/dt = acceleration_z 
     return  np.array([dv, dx]).flatten() 
 
 
