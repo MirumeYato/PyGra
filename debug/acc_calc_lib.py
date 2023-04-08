@@ -48,24 +48,24 @@ def getAcc_std( pos, mass, G, softening ):
     return a
 
 # Optimize some calculation and adding type annotations
-def getAcc_opt(pos: np.ndarray, mass: np.ndarray, G: float, softening: float) -> np.ndarray:
+def getAcc_opt(pos: FloatArray, mass: FloatArray, G: float, softening: float) -> FloatArray:
     n=pos.shape[0]
     # positions r = [x,y,z] for all particles N 
-    x: np.ndarray = pos[:, 0:1]
-    y: np.ndarray = pos[:, 1:2]
-    z: np.ndarray = pos[:, 2:3]
+    x: FloatArray = pos[:, 0:1]
+    y: FloatArray = pos[:, 1:2]
+    z: FloatArray = pos[:, 2:3]
 
     # matrix that stores all pairwise particle separations: r_j - r_i
-    dx: np.ndarray = x.T - x
-    dy: np.ndarray = y.T - y
-    dz: np.ndarray = z.T - z
+    dx: FloatArray = x.T - x
+    dy: FloatArray = y.T - y
+    dz: FloatArray = z.T - z
 
     # calculate the softening radius for each particle
     # Optimiztion: easier to operate with matrixes.
-    softening_vec: np.ndarray = np.full((n,n), softening)
+    softening_vec: FloatArray = np.full((n,n), softening)
 
     # matrix that stores 1/r^3 for all particle pairwise particle separations
-    inv_r3: np.ndarray = (dx**2 + dy**2 + dz**2 + softening_vec**2)**(-1.5)
+    inv_r3: FloatArray = (dx**2 + dy**2 + dz**2 + softening_vec**2)**(-1.5)
     #It is better to zero initializate diogonal, but in not really needed 
     # (dx*inv_r3) - will do the same
 
@@ -74,13 +74,13 @@ def getAcc_opt(pos: np.ndarray, mass: np.ndarray, G: float, softening: float) ->
 
     # calculate the acceleration components using broadcasting
     # Optimization: better than usual matrix prod.
-    ax: np.ndarray = G * np.sum(dx * inv_r3 * mass, axis=1)[:, np.newaxis]
-    ay: np.ndarray = G * np.sum(dy * inv_r3 * mass, axis=1)[:, np.newaxis]
-    az: np.ndarray = G * np.sum(dz * inv_r3 * mass, axis=1)[:, np.newaxis]
+    ax: FloatArray = G * np.sum(dx * inv_r3 * mass, axis=1)[:, np.newaxis]
+    ay: FloatArray = G * np.sum(dy * inv_r3 * mass, axis=1)[:, np.newaxis]
+    az: FloatArray = G * np.sum(dz * inv_r3 * mass, axis=1)[:, np.newaxis]
 
     # pack together the acceleration components
     # Optimiztion: most time spend here. Its easier not stack like this.
-    #a: np.ndarray = np.hstack((ax, ay, az))
+    #a: FloatArray = np.hstack((ax, ay, az))
 
     return ax,ay,az
 

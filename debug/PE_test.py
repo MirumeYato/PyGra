@@ -3,8 +3,8 @@ This script provide similar to acc_lib_test.py speed test,
 but for potential energy
 """
 import sys
-sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/lib')
-from std_calc_lib import getPE_std
+sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
+from pygra.std_acc import getPE_std
 
 import numpy as np
 import numba as nb
