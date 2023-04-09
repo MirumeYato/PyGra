@@ -63,6 +63,14 @@ class G_body:
         self.__G = G
         self.__softening = softening
         pass
+
+    def get_G (self):
+        """ Returns G constant """        
+        return self.__G
+    
+    def get_softening (self):
+        """ Returns meaning of softening """        
+        return self.__softening
     
     def get_mass_center(self) -> FloatArray:
         """ for G_body cases returns positin coordinats of this body """
@@ -100,6 +108,7 @@ class G_bodies(G_body):
     """ General class for many objects """
     def __init__(self, mass:FloatArray, pos:FloatArray, vel:FloatArray) -> None:
         super().__init__(mass,pos,vel)
+        self.__G, self.__softening = self.get_G(), self.get_softening()
         pass
 
     def __len__(self):
@@ -148,6 +157,7 @@ class G_cluster(G_bodies):
         self.pos : FloatArray = np.empty((bodies_num,3), dtype=np.float64)
         self.vel : FloatArray = np.empty((bodies_num,3), dtype=np.float64)
         super().__init__(self.mass, self.pos, self.vel)
+        self.__G, self.__softening = self.get_G(), self.get_softening()
         pass
 
     # Position init
@@ -223,7 +233,7 @@ def get_Time_rel(bodies: G_bodies)-> np.float64:
     """ Calulation approximate of Time of relaxation  """
     # N should be > than 2
     N : int = len(bodies)
-    G : np.float64 = bodies.__G
+    G : np.float64 = bodies.get_G()
     R_cl : np.float64 = 0.5 * max(np.sqrt(np.sum(bodies.pos * bodies.pos, axis=1)))
     M_cl : np.float64 = np.sum(bodies.mass)
     return N / (25.5*np.log10(0.5 * N)) * np.sqrt(R_cl**(3) / (G*M_cl))
@@ -248,7 +258,7 @@ def get_Vel_orb(bodies_1: G_body, bodies_2: G_body, ecc = np.float64(0.)):
     """
     
     distance : np.float64 = np.sqrt(np.sum((bodies_1.get_mass_center() - bodies_2.get_mass_center())**2))
-    G : np.float64 = bodies_1.__G   
+    G : np.float64 = bodies_1.get_G()
     M1 : np.float64 = np.sum(bodies_1.mass)
     M2 : np.float64 = np.sum(bodies_2.mass)
     # We get mass's center positions of each bodies
@@ -265,7 +275,7 @@ def get_Vel_orb(bodies_1: G_body, bodies_2: G_body, ecc = np.float64(0.)):
 def get_Period_orb(bodies_1: G_body, bodies_2: G_body,
                    time_delta: float, ecc: float = 0.) -> float:
     # Work only in cases when ecc1 = ecc2 = ecc
-    G : np.float64 = bodies_1.__G
+    G : np.float64 = bodies_1.get_G()
     M1 : np.float64 = np.sum(bodies_1.mass)
     M2 : np.float64 = np.sum(bodies_2.mass)
     distance : np.float64 = np.sqrt(np.sum(

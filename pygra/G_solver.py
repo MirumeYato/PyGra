@@ -131,11 +131,12 @@ def g_solver_scp(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
     """
     # Set the initial conditions
     n = mass.shape[0]
+    t_s=(t_eval[0],t_eval[-1])
     u0:FloatArray = np.concatenate((vel.reshape(n*3), pos.reshape(n*3)))
     # Set the parameters
     params = (G, softening, mass.flatten(), n)
     # Solve the system of differential equations using solve_ivp
-    solution = solve_ivp(g_ODE_scipy, t_eval, u0, args = params, max_step = max_dt, method = _method, rtol = _rtol, atol = _atol)
+    solution = solve_ivp(g_ODE_scipy, t_span = t_s, y0 = u0, args = params, max_step = max_dt, method = _method, rtol = _rtol, atol = _atol)
     return solution 
 
 """  ==== Custom solvers ==== """
