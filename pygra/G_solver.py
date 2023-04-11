@@ -92,17 +92,17 @@ def g_solver_nbl(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
     """
 
     n:int = mass.shape[0]
-    __mass:FloatArray = np.ascontiguousarray(np.array(mass,dtype=np.float64).flatten())
+    __mass:FloatArray = np.ascontiguousarray(np.array(mass, dtype = np.float64).flatten())
     # initial conditions of pos and vel
     u0:FloatArray = np.concatenate((vel.reshape(3*n), pos.reshape(3*n)))
     # data you want to pass to ODE (args == G,s,arr_mass,n in the g_ODE_nb)
-    args = np.array((np.float64(G),np.float64(softening),__mass.ctypes.data,n),dtype=args_dtype)
+    args = np.array((np.float64(G), np.float64(softening), __mass.ctypes.data, n), dtype = args_dtype)
     funcptr = g_ODE_nb.address  # address to ODE function
     N = t_eval.shape[0]  # number of times to evaluate solution
     # integrate with f (lsoda or dop853) method
-    if _method == "lsoda":    usol, success = lsoda(funcptr, u0, t_eval, data=args, rtol=_rtol, atol=_atol)
-    else :  usol, success = dop853(funcptr, u0, t_eval, data=args, rtol=_rtol, atol=_atol)
-    return usol[:,3*n:].reshape(N,n,3), usol[:,0:3*n].reshape(N,n,3)
+    if _method == "lsoda":    usol, success = lsoda(funcptr, u0, t_eval, data = args, rtol = _rtol, atol = _atol)
+    else :  usol, success = dop853(funcptr, u0, t_eval, data = args, rtol = _rtol, atol = _atol)
+    return usol[:, 3*n:].reshape(N, n, 3), usol[:, 0: 3*n].reshape(N, n, 3)
 
 #=======================#
 #      SciPy solver     #
@@ -116,7 +116,7 @@ def g_ODE_scipy(t, u, G, softening, mass, n):
     # last parameters is G,softening
     # For this release it is a constant   
     dx = u[:3*n] # dr/dt = vel (where r={x,y,z}, vel={Vx,Vy,Vz})
-    dv = np.empty(3*n)
+    dv = np.empty(3*n, dtype = np.float64)
     dv[:3*n:3] = acc[:,0]   # d(vel_x)/dt = acceleration_x 
     dv[1:3*n:3] = acc[:,1]  # d(vel_y)/dt = acceleration_y 
     dv[2:3*n:3] = acc[:,2]  # d(vel_z)/dt = acceleration_z 
@@ -155,20 +155,20 @@ def rk4(dt, mass, pos, vel, G, softening):
     k2_dx,k2_dv = dt * np.stack((vel+0.5*k1_dv, getAcc_numba(pos+0.5*k1_dx, mass, G, softening)))
     k3_dx,k3_dv = dt * np.stack((vel+0.5*k2_dv, getAcc_numba(pos+0.5*k2_dx, mass, G, softening)))
     k4_dx,k4_dv = dt * np.stack((vel+k3_dv, getAcc_numba(pos+k3_dx, mass, G, softening)))
-    return np.stack((pos + (1/6.)*(k1_dx+ 2.*k2_dx + 2.*k3_dx + k4_dx),vel+(1/6.)*(k1_dv+ 2.*k2_dv + 2.*k3_dv + k4_dv)))
+    return np.stack((pos + (1/6.) * (k1_dx + 2. * k2_dx + 2. * k3_dx + k4_dx), vel+(1/6.) * (k1_dv + 2. * k2_dv + 2. * k3_dv + k4_dv)))
 
 def g_solver_nbrk(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, 
                  G: np.float64, softening: np.float64) -> tuple[FloatArray, FloatArray]:
     N = t_eval.shape[0]
     n = mass.shape[0]
     __mass:FloatArray = mass.flatten()
-    pos_save = np.empty((N, n, 3))
-    vel_save = np.empty((N, n, 3))
+    pos_save = np.empty((N, n, 3), dtype = np.float64)
+    vel_save = np.empty((N, n, 3), dtype = np.float64)
     pos_save[0,:,:] = pos
     vel_save[0,:,:] = vel
     # Simulation Main Loop
     for i in trange(1,N):
-        pos,vel=rk4(t_eval[i]-t_eval[i-1], __mass, pos, vel, G, softening)
+        pos, vel = rk4(t_eval[i] - t_eval[i-1], __mass, pos, vel, G, softening)
         # save positions
         pos_save[i,:,:] = pos
         vel_save[i,:,:] = vel
@@ -181,22 +181,24 @@ def g_solver_nbe(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: Flo
                  G: np.float64, softening: np.float64) -> tuple[FloatArray, FloatArray]:
     N = t_eval.shape[0]
     n = mass.shape[0]
-    __mass:FloatArray = mass.flatten()
-    pos_save = np.empty((N, n, 3))
-    vel_save = np.empty((N, n, 3))
+    __mass : FloatArray = mass.flatten()
+    pos_save = np.empty((N, n, 3), dtype = np.float64)
+    vel_save = np.empty((N, n, 3), dtype = np.float64)
     pos_save[0,:,:] = pos
     vel_save[0,:,:] = vel
+    __pos = pos.copy()
+    __vel = vel.copy()
     # Simulation Main Loop
-    for i in trange(1,N):
-        dt = t_eval[i]-t_eval[i-1]
+    for i in trange(1, N):
+        dt = t_eval[i] - t_eval[i-1]
         # (1/2) kick
-        vel += 0.5*dt*getAcc_numba(pos, __mass, G, softening)
+        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # drift
-        pos += vel*dt
+        __pos += __vel * dt
         # update accelerations
         # (1/2) kick
-        vel += 0.5*dt*getAcc_numba(pos, __mass, G, softening)
+        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # save positions
-        pos_save[i,:,:] = pos
-        vel_save[i,:,:] = vel
+        pos_save[i,:,:] = __pos
+        vel_save[i,:,:] = __vel
     return pos_save, vel_save

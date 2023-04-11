@@ -111,7 +111,7 @@ class G_bodies(G_body):
         self.__G, self.__softening = self.get_G(), self.get_softening()
         pass
 
-    def __len__(self):
+    def __len__(self) -> int:
         """ Number of bodies """
         return self.mass.shape[0]
     

@@ -17,6 +17,7 @@ import os
 
 import numpy as np
 from typing import Type
+from typing import Optional
 import numpy.typing as npt
 
 from tqdm import trange
@@ -51,7 +52,7 @@ def Evolution_help() -> None:
     """)
     pass
 
-def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = ""):
+def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = "") -> str:
     """
     Creates a unique file name for output files. 
     By default it will save data to path from 'G_evolution.directiry'
@@ -71,11 +72,11 @@ def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = "")
     now = datetime.datetime.now()
     # create a unique file name
     if special_name != "": file_name = special_name
-    else: file_name = 'gsim_{}b_{:.2g}kyr_D{}'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%Hh%Mm'))
+    else: file_name = ('gsim_{}b_{:.2g}kyr_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+','')
     # print the file name
     return file_name
 
-def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatArray) -> None:
+def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatArray, time : FloatArray) -> None:
     """
     Saves mass, position, and velocity data to an HDF5 file.
 
@@ -87,31 +88,40 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
     """
     # Get number of time steps and number of bodies
     N, n, k = pos_t.shape
+    # debug: print(N,n,k)
     with h5py.File(file, 'w') as f:
         # create a group for the positions
         pos_group = f.create_group('positions')
         # create a dataset for the positions
-        pos_dataset = pos_group.create_dataset('data', shape=(N, n, 3), dtype='f')
+        pos_dataset = pos_group.create_dataset('data', shape=(N, n, 3), dtype=np.float64)
         # write the positions to the dataset
         pos_dataset[:] = pos_t
 
         # create a group for the velocities
         vel_group = f.create_group('velocities')
         # create a dataset for the velocities
-        vel_dataset = vel_group.create_dataset('data', shape=(N, n, 3), dtype='f')
+        vel_dataset = vel_group.create_dataset('data', shape=(N, n, 3), dtype=np.float64)
         # write the velocities to the dataset
         vel_dataset[:] = vel_t
 
         # create a group for the masses
         mass_group = f.create_group('masses')
         # create a dataset for the masses
-        mass_dataset = mass_group.create_dataset('data', shape=(n, 1), dtype='f')
+        mass_dataset = mass_group.create_dataset('data', shape=(n, 1), dtype=np.float64)
         # write the masses to the dataset
         mass_dataset[:] = mass
+
+        # create a group for the masses
+        time_group = f.create_group('time')
+        # create a dataset for the masses
+        time_dataset = time_group.create_dataset('data', shape=(N), dtype=np.float64)
+        # write the masses to the dataset
+        time_dataset[:] = time
         print ("Debug: Data saved in " + file +" successfully")
         pass
 
-def get_data(file, step : int = 1, first_item : int = 0, last_item : int = -1):
+def get_data(file, step : Optional[int] = None, first_item : Optional[int] = None, 
+             last_item : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
     """
     Open the HDF5 file with mass, position, and velocity data.
 
@@ -126,20 +136,22 @@ def get_data(file, step : int = 1, first_item : int = 0, last_item : int = -1):
     # open the HDF5 file
     with h5py.File(file, 'r') as f:
         # read the positions dataset
-        positions_array : FloatArray = f['positions/data'][:] # type: ignore
+        positions_array : FloatArray = f['positions/data'][first_item:last_item:step,:,:] # type: ignore
         # read the velocities dataset
-        velocities_array : FloatArray = f['velocities/data'][:] # type: ignore
+        velocities_array : FloatArray = f['velocities/data'][first_item:last_item:step,:,:] # type: ignore
         # read the masses dataset
         mass_array : FloatArray = f['masses/data'][:] # type: ignore
-    return mass_array, positions_array[first_item:last_item:step,:,:], velocities_array[first_item:last_item:step,:,:]
+        # read the time dataset
+        time_array : FloatArray = f['time/data'][first_item:last_item:step] # type: ignore
+    return mass_array, positions_array, velocities_array, time_array
 
 class G_evolution(G_bodies):
     def __init__(self, objects : G_bodies, time_arr : FloatArray = np.empty(0, dtype=np.float64), 
                  directory : str = "../output/__run_0/") -> None:
         self.__evolution_moments : FloatArray = time_arr
         self.mass : FloatArray = objects.mass
-        self.pos : FloatArray = objects.pos
-        self.vel : FloatArray = objects.vel
+        self.__pos : FloatArray = objects.pos
+        self.__vel : FloatArray = objects.vel
         self.__directory=directory
         for i in range(100):
             try:
@@ -150,10 +162,22 @@ class G_evolution(G_bodies):
                 self.__directory="../output/__run_"+str(i)+"/"
                 if i == 99: print(f"Directory creation failed: {error}")
         self.__file : str = file_naming(n_bodies = self.mass.shape[0], max_kyr = self.__evolution_moments[-1])
-        super().__init__(self.mass, self.pos, self.vel)
+        super().__init__(self.mass, self.__pos, self.__vel)
+        self.__G, self.__softening = self.get_G(), self.get_softening()
+        pass
+    
+    def debug_print(self) -> None:
+        super().debug_print()
+        print(f'evolution moments is {self.__evolution_moments}')
+        print(f'N_time {self.__evolution_moments.shape[0]}')
+        print(f'file name and path is {self.__directory + self.__file}')
         pass
 
-    def update_file_name(self, number : int = 0, final_time : float = 0, custom_name : str = ""):
+    def __len__(self) -> tuple[int, int]:
+        """ Returns (Number of evolution moments, number of bodies) """
+        return (self.__evolution_moments.shape[0],self.mass.shape[0])
+
+    def update_file_name(self, number : int = 0, final_time : float = 0, custom_name : str = "") -> None:
         """ update file name """
         if custom_name == "":    self.__file = file_naming(special_name = custom_name)
         else :
@@ -161,6 +185,10 @@ class G_evolution(G_bodies):
             if not number: number = self.mass.shape[0]
             self.__file = file_naming(n_bodies = number, max_kyr = final_time)
         pass
+
+    def get_file(self) -> str:
+        """ Returns file name and path """
+        return self.__directory + self.__file
 
     def set_time_range(self, time_arr : FloatArray) -> None:
         """
@@ -171,7 +199,7 @@ class G_evolution(G_bodies):
         self.update_file_name(final_time = self.__evolution_moments[-1])
         pass
 
-    def __solve_nbl(self, method : str = 'dop853', 
+    def solve_nbl(self, method : str = 'dop853', 
                   _rtol: float = float(1e-15), _atol: float = float(1e-15)) -> tuple[FloatArray, FloatArray]:
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
@@ -179,10 +207,10 @@ class G_evolution(G_bodies):
         This method returns only positions and velocities as arrays.
                ...
         """
-        return g_solver_nbl(method, self.mass, self.pos, self.vel, self.__evolution_moments, self.__G, 
+        return g_solver_nbl(method, self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, 
                             self.__softening, _rtol, _atol)
     
-    def __solve_scipy(self, method : str = '', 
+    def solve_scipy(self, method : str = '', 
                   _rtol: float = float(1e-15), _atol: float = float(1e-15)):
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
@@ -197,30 +225,30 @@ class G_evolution(G_bodies):
             where - '3' is number of axes, 'n' - number of bodies, 'N' - len of 'evolution_moments'
                ...
         """
-        max_dt=np.max(self.__evolution_moments[:-1]-self.__evolution_moments[1:])
-        return g_solver_scp(method, self.mass, self.pos, self.vel, self.__evolution_moments, max_dt,
+        max_dt = np.max(self.__evolution_moments[:-1] - self.__evolution_moments[1:])
+        return g_solver_scp(method, self.mass, self.__pos, self.__vel, self.__evolution_moments, max_dt,
                              self.__G, self.__softening, _rtol, _atol)
     
-    def __solve_rk4(self) -> tuple[FloatArray, FloatArray]:
+    def solve_rk4(self) -> tuple[FloatArray, FloatArray]:
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
         Recommended to use 'solve' method for simulation, as it well integrated at class.
         This method returns only positions and velocities as arrays.
                ...
         """
-        return g_solver_nbrk(self.mass, self.pos, self.vel, self.__evolution_moments, self.__G, self.__softening)
+        return g_solver_nbrk(self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, self.__softening)
     
-    def __solve_euler(self) -> tuple[FloatArray, FloatArray]:
+    def solve_euler(self) -> tuple[FloatArray, FloatArray]:
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
         Recommended to use 'solve' method for simulation, as it well integrated at class.
         This method returns only positions and velocities as arrays.
                ...
         """
-        return g_solver_nbe(self.mass, self.pos, self.vel, self.__evolution_moments, self.__G, self.__softening)        
+        return g_solver_nbe(self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, self.__softening)        
 
     def solve(self, method : str = 'numbalsoda', sub_method = None,  
-              _rtol: float = float(1e-15), _atol: float = float(1e-15)):
+              _rtol: float = float(1e-15), _atol: float = float(1e-15)) -> None:
         """
         Solves N-body issue using the specified method, or a default method (numbalsoda dop853) if none is provided.
         
@@ -234,32 +262,34 @@ class G_evolution(G_bodies):
         # Determine the method to use
         if method == 'numbalsoda':
             if sub_method == 'dop853' or sub_method == None:
-                pos_t, vel_t = self.__solve_nbl('dop853', _rtol, _atol)
+                pos_t, vel_t = self.solve_nbl('dop853', _rtol, _atol)
             elif sub_method == 'lsoda':
-                pos_t, vel_t = self.__solve_nbl('lsoda', _rtol, _atol)
+                pos_t, vel_t = self.solve_nbl('lsoda', _rtol, _atol)
             else:
                 raise ValueError('Invalid sub-method specified for numbalsoda.')
         elif method == 'scipy':
             if sub_method == 'RK45':
-                pos_t, vel_t = self.__solve_nbl('RK45', _rtol, _atol)
+                sol = self.solve_scipy('RK45', _rtol, _atol)
             elif sub_method == 'RK23':
-                pos_t, vel_t = self.__solve_nbl('RK23', _rtol, _atol)
+                sol = self.solve_scipy('RK23', _rtol, _atol)
             elif sub_method == 'DOP853':
-                pos_t, vel_t = self.__solve_nbl('DOP853', _rtol, _atol)
+                sol = self.solve_scipy('DOP853', _rtol, _atol)
             elif sub_method == 'Radau':
-                pos_t, vel_t = self.__solve_nbl('Radau', _rtol, _atol)
+                sol = self.solve_scipy('Radau', _rtol, _atol)
             elif sub_method == 'BDF':
-                pos_t, vel_t = self.__solve_nbl('BDF', _rtol, _atol)
+                sol = self.solve_scipy('BDF', _rtol, _atol)
             elif sub_method == 'LSODA':
-                pos_t, vel_t = self.__solve_nbl('LSODA', _rtol, _atol)
+                sol = self.solve_scipy('LSODA', _rtol, _atol)
             else:
                 raise ValueError('Invalid sub-method specified for scipy.')
+            
+            pos_t, vel_t = sol.y[6:].reshape((self.__len__()[0], self.__len__()[1], 3)),sol.y[:6].reshape((self.__len__()[0], self.__len__()[1], 3))
         elif method == 'RK4':
-            pos_t, vel_t = self.__solve_rk4()
-        elif method == 'RK4':
-            pos_t, vel_t = self.__solve_euler()
+            pos_t, vel_t = self.solve_rk4()
+        elif method == 'Euler':
+            pos_t, vel_t = self.solve_euler()
         else:
             raise ValueError('Invalid method specified.')
-        save_data(self.__directory + self.__file, pos_t, vel_t, self.mass)
+        save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
         # create a new HDF5 file
         pass
