@@ -225,7 +225,7 @@ class G_evolution(G_bodies):
             where - '3' is number of axes, 'n' - number of bodies, 'N' - len of 'evolution_moments'
                ...
         """
-        max_dt = np.max(self.__evolution_moments[:-1] - self.__evolution_moments[1:])
+        max_dt = np.max(self.__evolution_moments[1:] - self.__evolution_moments[:-1])
         return g_solver_scp(method, self.mass, self.__pos, self.__vel, self.__evolution_moments, max_dt,
                              self.__G, self.__softening, _rtol, _atol)
     
@@ -282,8 +282,10 @@ class G_evolution(G_bodies):
                 sol = self.solve_scipy('LSODA', _rtol, _atol)
             else:
                 raise ValueError('Invalid sub-method specified for scipy.')
-            
-            pos_t, vel_t = sol.y[6:].reshape((self.__len__()[0], self.__len__()[1], 3)),sol.y[:6].reshape((self.__len__()[0], self.__len__()[1], 3))
+            self.set_time_range(sol.t)
+            pos_t, vel_t = (
+                sol.y[3 * self.__len__()[1]:].T.reshape((self.__len__()[0], self.__len__()[1], 3)), 
+                sol.y[:3 * self.__len__()[1]].T.reshape((self.__len__()[0], self.__len__()[1], 3)))
         elif method == 'RK4':
             pos_t, vel_t = self.solve_rk4()
         elif method == 'Euler':
