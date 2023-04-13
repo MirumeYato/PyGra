@@ -41,12 +41,12 @@ FloatArray = npt.NDArray[np.float64]
 def __g_ODE_nb(t, u_, du_,  G, s, arr_mass, n):
     u = nb.carray(u_, (6*n,))
     du = nb.carray(du_, (6*n,))
-    acc = getAcc_numba(u[3*n:].reshape(n,3), arr_mass, G, s) 
+    acc = getAcc_numba(u[3*n:].reshape(n, 3), arr_mass, G, s) 
     # last parameters is grav. constant and softening
     du[3*n:] = u[:3*n] # dr/dt = vel (where r={x,y,z}, vel={Vx,Vy,Vz})
-    du[:3*n:3] = acc[:,0]  # d(vel_x)/dt = acceleration_x 
-    du[1:3*n:3] = acc[:,1] # d(vel_y)/dt = acceleration_y
-    du[2:3*n:3] = acc[:,2] # d(vel_z)/dt = acceleration_z
+    du[:3*n:3] = acc[:, 0]  # d(vel_x)/dt = acceleration_x 
+    du[1:3*n:3] = acc[:, 1] # d(vel_y)/dt = acceleration_y
+    du[2:3*n:3] = acc[:, 2] # d(vel_z)/dt = acceleration_z
 
 # Argument type definition:
 ## 'G' is gravitational constant
@@ -71,7 +71,7 @@ def create_jit_rhs(rhs, args_dtype):
         user_data = nb.carray(user_data_p, 1)
         G = user_data[0].G 
         s = user_data[0].s
-        arr = nb.carray(address_as_void_pointer(user_data[0].arr_p),(user_data[0].len_arr), dtype=np.float64) # type: ignore
+        arr = nb.carray(address_as_void_pointer(user_data[0].arr_p), (user_data[0].len_arr), dtype = np.float64) # type: ignore
         n = user_data[0].len_arr
         # Then we call the jitted rhs function, passing in data
         jitted_rhs(t, u, du, G, s, arr, n)  # type: ignore
@@ -91,10 +91,10 @@ def g_solver_nbl(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
     return:     [pos(t), vel(t)] for each t in range (0.,N*dt,N)
     """
 
-    n:int = mass.shape[0]
-    __mass:FloatArray = np.ascontiguousarray(np.array(mass, dtype = np.float64).flatten())
+    n : int = mass.shape[0]
+    __mass : FloatArray = np.ascontiguousarray(np.array(mass, dtype = np.float64).flatten())
     # initial conditions of pos and vel
-    u0:FloatArray = np.concatenate((vel.reshape(3*n), pos.reshape(3*n)))
+    u0 : FloatArray = np.concatenate((vel.reshape(3*n), pos.reshape(3*n)))
     # data you want to pass to ODE (args == G,s,arr_mass,n in the g_ODE_nb)
     args = np.array((np.float64(G), np.float64(softening), __mass.ctypes.data, n), dtype = args_dtype)
     funcptr = g_ODE_nb.address  # address to ODE function
@@ -102,7 +102,7 @@ def g_solver_nbl(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
     # integrate with f (lsoda or dop853) method
     if _method == "lsoda":    usol, success = lsoda(funcptr, u0, t_eval, data = args, rtol = _rtol, atol = _atol)
     else :  usol, success = dop853(funcptr, u0, t_eval, data = args, rtol = _rtol, atol = _atol)
-    return usol[:, 3*n:].reshape(N, n, 3), usol[:, 0: 3*n].reshape(N, n, 3)
+    return usol[:, 3*n:].reshape(N, n, 3), usol[:, 0:3*n].reshape(N, n, 3)
 
 #=======================#
 #      SciPy solver     #
@@ -117,9 +117,9 @@ def g_ODE_scipy(t, u, G, softening, mass, n):
     # For this release it is a constant   
     dx = u[:3*n] # dr/dt = vel (where r={x,y,z}, vel={Vx,Vy,Vz})
     dv = np.empty(3*n, dtype = np.float64)
-    dv[:3*n:3] = acc[:,0]   # d(vel_x)/dt = acceleration_x 
-    dv[1:3*n:3] = acc[:,1]  # d(vel_y)/dt = acceleration_y 
-    dv[2:3*n:3] = acc[:,2]  # d(vel_z)/dt = acceleration_z 
+    dv[:3*n:3] = acc[:, 0]   # d(vel_x)/dt = acceleration_x 
+    dv[1:3*n:3] = acc[:, 1]  # d(vel_y)/dt = acceleration_y 
+    dv[2:3*n:3] = acc[:, 2]  # d(vel_z)/dt = acceleration_z 
     return  np.array([dv, dx]).flatten() 
 
 def g_solver_scp(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, max_dt: np.float64,
@@ -130,9 +130,9 @@ def g_solver_scp(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
     more info https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html#scipy.integrate.solve_ivp
     """
     # Set the initial conditions
-    n = mass.shape[0]
-    t_s=(t_eval[0],t_eval[-1])
-    u0:FloatArray = np.concatenate((vel.reshape(n*3), pos.reshape(n*3)))
+    n : int = mass.shape[0]
+    t_s = (t_eval[0], t_eval[-1])
+    u0 : FloatArray = np.concatenate((vel.reshape(n * 3), pos.reshape(n * 3)))
     # Set the parameters
     params = (G, softening, mass.flatten(), n)
     # Solve the system of differential equations using solve_ivp
@@ -145,33 +145,33 @@ def g_solver_scp(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
 #          RK4          #
 #=======================#
 @njit(nb.float64[:,:,:](
-        nb.float64,nb.float64[:],nb.float64[:, :],nb.float64[:, :], nb.float64, nb.float64), parallel=True)
+        nb.float64, nb.float64[:], nb.float64[:, :], nb.float64[:, :], nb.float64, nb.float64), parallel = True)
 def rk4(dt, mass, pos, vel, G, softening):
     '''
     Given a vector y with [x,xdot], calculate the new y for step dt,
     using rk4 method
     '''
-    k1_dx,k1_dv = dt * np.stack((vel, getAcc_numba(pos, mass, G, softening)))
-    k2_dx,k2_dv = dt * np.stack((vel+0.5*k1_dv, getAcc_numba(pos+0.5*k1_dx, mass, G, softening)))
-    k3_dx,k3_dv = dt * np.stack((vel+0.5*k2_dv, getAcc_numba(pos+0.5*k2_dx, mass, G, softening)))
-    k4_dx,k4_dv = dt * np.stack((vel+k3_dv, getAcc_numba(pos+k3_dx, mass, G, softening)))
+    k1_dx, k1_dv = dt * np.stack((vel, getAcc_numba(pos, mass, G, softening)))
+    k2_dx, k2_dv = dt * np.stack((vel + 0.5 * k1_dv, getAcc_numba(pos + 0.5 * k1_dx, mass, G, softening)))
+    k3_dx, k3_dv = dt * np.stack((vel + 0.5 * k2_dv, getAcc_numba(pos + 0.5 * k2_dx, mass, G, softening)))
+    k4_dx, k4_dv = dt * np.stack((vel + k3_dv, getAcc_numba(pos + k3_dx, mass, G, softening)))
     return np.stack((pos + (1/6.) * (k1_dx + 2. * k2_dx + 2. * k3_dx + k4_dx), vel+(1/6.) * (k1_dv + 2. * k2_dv + 2. * k3_dv + k4_dv)))
 
 def g_solver_nbrk(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, 
                  G: np.float64, softening: np.float64) -> tuple[FloatArray, FloatArray]:
-    N = t_eval.shape[0]
-    n = mass.shape[0]
-    __mass:FloatArray = mass.flatten()
-    pos_save = np.empty((N, n, 3), dtype = np.float64)
-    vel_save = np.empty((N, n, 3), dtype = np.float64)
+    N : int = t_eval.shape[0]
+    n : int = mass.shape[0]
+    __mass : FloatArray = mass.flatten()
+    pos_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
+    vel_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
     pos_save[0,:,:] = pos
     vel_save[0,:,:] = vel
     # Simulation Main Loop
     for i in trange(1,N):
         pos, vel = rk4(t_eval[i] - t_eval[i-1], __mass, pos, vel, G, softening)
         # save positions
-        pos_save[i,:,:] = pos
-        vel_save[i,:,:] = vel
+        pos_save[i, :, :] = pos
+        vel_save[i, :, :] = vel
     return pos_save, vel_save
 
 #=======================#
@@ -179,18 +179,18 @@ def g_solver_nbrk(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: Fl
 #=======================#
 def g_solver_nbe(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, 
                  G: np.float64, softening: np.float64) -> tuple[FloatArray, FloatArray]:
-    N = t_eval.shape[0]
-    n = mass.shape[0]
+    N : int = t_eval.shape[0]
+    n : int = mass.shape[0]
     __mass : FloatArray = mass.flatten()
-    pos_save = np.empty((N, n, 3), dtype = np.float64)
-    vel_save = np.empty((N, n, 3), dtype = np.float64)
-    pos_save[0,:,:] = pos
-    vel_save[0,:,:] = vel
-    __pos = pos.copy()
-    __vel = vel.copy()
+    pos_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
+    vel_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
+    pos_save[0, :, :] = pos
+    vel_save[0, :, :] = vel
+    __pos : FloatArray = pos.copy()
+    __vel : FloatArray = vel.copy()
     # Simulation Main Loop
     for i in trange(1, N):
-        dt = t_eval[i] - t_eval[i-1]
+        dt : np.float64 = t_eval[i] - t_eval[i-1]
         # (1/2) kick
         __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # drift

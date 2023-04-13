@@ -71,8 +71,8 @@ def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = "")
     # get the current date and time
     now = datetime.datetime.now()
     # create a unique file name
-    if special_name != "": file_name = special_name
-    else: file_name = ('gsim_{}b_{:.2g}kyr_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+','')
+    if special_name != "" : file_name = special_name
+    else: file_name = ('gsim_{}b_{:.2g}kyr_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+', '')
     # print the file name
     return file_name
 
@@ -93,31 +93,31 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
         # create a group for the positions
         pos_group = f.create_group('positions')
         # create a dataset for the positions
-        pos_dataset = pos_group.create_dataset('data', shape=(N, n, 3), dtype=np.float64)
+        pos_dataset = pos_group.create_dataset('data', shape=(N, n, 3), dtype = np.float64)
         # write the positions to the dataset
         pos_dataset[:] = pos_t
 
         # create a group for the velocities
         vel_group = f.create_group('velocities')
         # create a dataset for the velocities
-        vel_dataset = vel_group.create_dataset('data', shape=(N, n, 3), dtype=np.float64)
+        vel_dataset = vel_group.create_dataset('data', shape=(N, n, 3), dtype = np.float64)
         # write the velocities to the dataset
         vel_dataset[:] = vel_t
 
         # create a group for the masses
         mass_group = f.create_group('masses')
         # create a dataset for the masses
-        mass_dataset = mass_group.create_dataset('data', shape=(n, 1), dtype=np.float64)
+        mass_dataset = mass_group.create_dataset('data', shape=(n, 1), dtype = np.float64)
         # write the masses to the dataset
         mass_dataset[:] = mass
 
         # create a group for the masses
         time_group = f.create_group('time')
         # create a dataset for the masses
-        time_dataset = time_group.create_dataset('data', shape=(N), dtype=np.float64)
+        time_dataset = time_group.create_dataset('data', shape=(N), dtype = np.float64)
         # write the masses to the dataset
         time_dataset[:] = time
-        print ("Debug: Data saved in " + file +" successfully")
+        print ("Debug: Data saved in " + file + " successfully")
         pass
 
 def get_data(file, step : Optional[int] = None, first_item : Optional[int] = None, 
@@ -136,9 +136,9 @@ def get_data(file, step : Optional[int] = None, first_item : Optional[int] = Non
     # open the HDF5 file
     with h5py.File(file, 'r') as f:
         # read the positions dataset
-        positions_array : FloatArray = f['positions/data'][first_item:last_item:step,:,:] # type: ignore
+        positions_array : FloatArray = f['positions/data'][first_item:last_item:step, :, :] # type: ignore
         # read the velocities dataset
-        velocities_array : FloatArray = f['velocities/data'][first_item:last_item:step,:,:] # type: ignore
+        velocities_array : FloatArray = f['velocities/data'][first_item:last_item:step, :, :] # type: ignore
         # read the masses dataset
         mass_array : FloatArray = f['masses/data'][:] # type: ignore
         # read the time dataset
@@ -146,20 +146,20 @@ def get_data(file, step : Optional[int] = None, first_item : Optional[int] = Non
     return mass_array, positions_array, velocities_array, time_array
 
 class G_evolution(G_bodies):
-    def __init__(self, objects : G_bodies, time_arr : FloatArray = np.empty(0, dtype=np.float64), 
+    def __init__(self, objects : G_bodies, time_arr : FloatArray = np.empty(0, dtype = np.float64), 
                  directory : str = "../output/__run_0/") -> None:
         self.__evolution_moments : FloatArray = time_arr
         self.mass : FloatArray = objects.mass
         self.__pos : FloatArray = objects.pos
         self.__vel : FloatArray = objects.vel
-        self.__directory=directory
+        self.__directory : str = directory
         for i in range(100):
             try:
                 os.makedirs(self.__directory)
                 print("Directory created successfully! (path is "+self.__directory+")")
                 break
             except OSError as error:
-                self.__directory="../output/__run_"+str(i)+"/"
+                self.__directory = "../output/__run_"+str(i)+"/"
                 if i == 99: print(f"Directory creation failed: {error}")
         self.__file : str = file_naming(n_bodies = self.mass.shape[0], max_kyr = self.__evolution_moments[-1])
         super().__init__(self.mass, self.__pos, self.__vel)
@@ -175,11 +175,11 @@ class G_evolution(G_bodies):
 
     def __len__(self) -> tuple[int, int]:
         """ Returns (Number of evolution moments, number of bodies) """
-        return (self.__evolution_moments.shape[0],self.mass.shape[0])
+        return (self.__evolution_moments.shape[0], self.mass.shape[0])
 
     def update_file_name(self, number : int = 0, final_time : float = 0, custom_name : str = "") -> None:
         """ update file name """
-        if custom_name == "":    self.__file = file_naming(special_name = custom_name)
+        if custom_name == "": self.__file = file_naming(special_name = custom_name)
         else :
             if not final_time: final_time = self.__evolution_moments[-1]
             if not number: number = self.mass.shape[0]
