@@ -2,6 +2,9 @@
 This script provide similar to acc_lib_test.py speed test, 
 but for potential energy
 """
+import sys
+sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
+from pygra.std_acc import getPE_std
 
 import numpy as np
 import numba as nb
@@ -128,37 +131,6 @@ softening: nb.float64) -> nb.float64[:]:
 
     return PE
 
-def getEnergy( pos, mass, G ):
-	"""
-	Get kinetic energy (KE) and potential energy (PE) of simulation
-	pos is N x 3 matrix of positions
-	vel is N x 3 matrix of velocities
-	mass is an N x 1 vector of masses
-	G is Newton's Gravitational constant
-	KE is the kinetic energy of the system
-	PE is the potential energy of the system
-	"""
-	# Potential Energy:
-
-	# positions r = [x,y,z] for all particles
-	x = pos[:,0:1]
-	y = pos[:,1:2]
-	z = pos[:,2:3]
-
-	# matrix that stores all pairwise particle separations: r_j - r_i
-	dx = x.T - x
-	dy = y.T - y
-	dz = z.T - z
-
-	# matrix that stores 1/r for all particle pairwise particle separations 
-	inv_r = np.sqrt(dx**2 + dy**2 + dz**2+softening*softening)
-	inv_r[inv_r>0.] = 1.0/inv_r[inv_r>0]
-
-	# sum over upper triangle, to count each interaction only once
-	PE = G * np.sum(np.sum(np.triu(-(mass*mass.T)*inv_r,1)))
-	
-	return PE;
-
 if __name__ == "__main__":
     import timeit
     from tqdm import trange
@@ -173,7 +145,7 @@ if __name__ == "__main__":
 
 
 
-    # Calculate acceleration using getAcc_std
+    # Calculate acceleration using getPE_nb_np
     start_time = timeit.default_timer()
     for t in trange(n_time): 
         x = pos[:,0:1]
@@ -185,9 +157,9 @@ if __name__ == "__main__":
         dz = z.T - z
         a_nb2= getPE_nb_np(dx,dy,dz, mass.T[0], G, softening)
     end_time = timeit.default_timer()
-    print("Time for getAcc_nb2: ", end_time - start_time, " seconds")
+    print("Time for getPE_nb_np: ", end_time - start_time, " seconds")
 
-    # Calculate acceleration using getAcc_std
+    # Calculate acceleration using getPE_nb_sq
     start_time = timeit.default_timer()
     for t in trange(n_time):     
         x = pos[:,0:1]
@@ -199,19 +171,19 @@ if __name__ == "__main__":
         dz = z.T - z
         a_nb3= getPE_nb_sq(dx,dy,dz, mass.T[0], G, softening)
     end_time = timeit.default_timer()
-    print("Time for getAcc_nb2: ", end_time - start_time, " seconds")
+    print("Time for getPE_nb_sq: ", end_time - start_time, " seconds")
 
-    # Calculate acceleration using getAcc_std
+    # Calculate acceleration using getPE_std
     start_time = timeit.default_timer()
-    for t in trange(n_time): a_std= getEnergy(pos, mass, G)
+    for t in trange(n_time): a_std = getPE_std(pos, mass, G)
     end_time = timeit.default_timer()
-    print("Time for getAcc_std: ", end_time - start_time, " seconds")
+    print("Time for getPE_std: ", end_time - start_time, " seconds")
 
-    # Calculate acceleration using getAcc_std
+    # Calculate acceleration using getPE_nbb
     start_time = timeit.default_timer()
-    for t in trange(n_time): a_nb= getPE_nbb(pos, mass.T[0], G, softening)
+    for t in trange(n_time): a_nb = getPE_nbb(pos, mass.T[0], G, softening)
     end_time = timeit.default_timer()
-    print("Time for getAcc_nbb: ", end_time - start_time, " seconds")
+    print("Time for getPE_nbb: ", end_time - start_time, " seconds")
 
     assert np.allclose(-a_std,np.sum(a_nb)/2)
     assert np.allclose(-a_std,np.sum(a_nb2)/2)
