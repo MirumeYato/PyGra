@@ -72,7 +72,7 @@ def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = "")
     now = datetime.datetime.now()
     # create a unique file name
     if special_name != "" : file_name = special_name
-    else: file_name = ('gsim_{}b_{:.2g}kyr_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+', '')
+    else: file_name = ('gsim_{}b_{:.2g}s_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+', '')
     # print the file name
     return file_name
 
@@ -93,35 +93,35 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
         # create a group for the positions
         pos_group = f.create_group('positions')
         # create a dataset for the positions
-        pos_dataset = pos_group.create_dataset('data', shape=(N, n, 3), dtype = np.float64)
+        pos_dataset = pos_group.create_dataset('data', shape = (N, n, 3), dtype = np.float64)
         # write the positions to the dataset
         pos_dataset[:] = pos_t
 
         # create a group for the velocities
         vel_group = f.create_group('velocities')
         # create a dataset for the velocities
-        vel_dataset = vel_group.create_dataset('data', shape=(N, n, 3), dtype = np.float64)
+        vel_dataset = vel_group.create_dataset('data', shape = (N, n, 3), dtype = np.float64)
         # write the velocities to the dataset
         vel_dataset[:] = vel_t
 
         # create a group for the masses
         mass_group = f.create_group('masses')
         # create a dataset for the masses
-        mass_dataset = mass_group.create_dataset('data', shape=(n, 1), dtype = np.float64)
+        mass_dataset = mass_group.create_dataset('data', shape = (n, 1), dtype = np.float64)
         # write the masses to the dataset
         mass_dataset[:] = mass
 
         # create a group for the masses
         time_group = f.create_group('time')
         # create a dataset for the masses
-        time_dataset = time_group.create_dataset('data', shape=(N), dtype = np.float64)
+        time_dataset = time_group.create_dataset('data', shape = (N), dtype = np.float64)
         # write the masses to the dataset
         time_dataset[:] = time
         print ("Debug: Data saved in " + file + " successfully")
         pass
 
-def get_data(file, step : Optional[int] = None, first_item : Optional[int] = None, 
-             last_item : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
+def get_data(file, first_item : Optional[int] = None, 
+             last_item : Optional[int] = None, step : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
     """
     Open the HDF5 file with mass, position, and velocity data.
 
