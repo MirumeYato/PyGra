@@ -93,28 +93,32 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
         # create a group for the positions
         pos_group = f.create_group('positions')
         # create a dataset for the positions
-        pos_dataset = pos_group.create_dataset('data', shape = (N, n, 3), dtype = np.float64)
+        pos_dataset = pos_group.create_dataset('data', shape = (N, n, 3), 
+                dtype = np.float64, compression = 'gzip', compression_opts = 9)
         # write the positions to the dataset
         pos_dataset[:] = pos_t
 
         # create a group for the velocities
         vel_group = f.create_group('velocities')
         # create a dataset for the velocities
-        vel_dataset = vel_group.create_dataset('data', shape = (N, n, 3), dtype = np.float64)
+        vel_dataset = vel_group.create_dataset('data', shape = (N, n, 3), 
+                dtype = np.float64, compression = 'gzip', compression_opts = 9)
         # write the velocities to the dataset
         vel_dataset[:] = vel_t
 
         # create a group for the masses
         mass_group = f.create_group('masses')
         # create a dataset for the masses
-        mass_dataset = mass_group.create_dataset('data', shape = (n, 1), dtype = np.float64)
+        mass_dataset = mass_group.create_dataset('data', shape = (n, 1),  
+                dtype = np.float64, compression = 'gzip', compression_opts = 9)
         # write the masses to the dataset
         mass_dataset[:] = mass
 
         # create a group for the masses
         time_group = f.create_group('time')
         # create a dataset for the masses
-        time_dataset = time_group.create_dataset('data', shape = (N), dtype = np.float64)
+        time_dataset = time_group.create_dataset('data', shape = (N),  
+                dtype = np.float64, compression = 'gzip', compression_opts = 9)
         # write the masses to the dataset
         time_dataset[:] = time
         print ("Debug: Data saved in " + file + " successfully")

@@ -35,7 +35,7 @@ class G_body:
     # Newton's Gravitational Constant # km⋅M⊙−1⋅(km/s)**2
     __G : np.float64 = np.float64(3.086 * 10**13 / 233.0) # approx 4.3009172706*3.086*10**10
     def __init__(self, mass : FloatArray, pos : FloatArray, 
-                 vel : FloatArray = np.array([[0., 0., 0.]])) -> None:        
+                 vel : FloatArray = np.zeros((1,3), dtype = np.float64)) -> None:        
         # positions in [km]
         self.pos : FloatArray = pos
         # velosities in [km/s]
@@ -121,6 +121,8 @@ class G_bodies(G_body):
         return np.sum(self.pos * self.mass, axis = 0) / np.sum(self.mass)
     
     def set_system_rest(self) -> None:
+        """ Choose your cordinte system as mass center that's moving 
+        the same at initial moment """
         V_sys : FloatArray = self.mass * self.vel / np.sum(self.mass)
         self.vel -= V_sys
         pass
@@ -168,27 +170,27 @@ class G_cluster(G_bodies):
         pass
 
     # Position init
-    def set_pos_linar_dist(self, R = np.float64(1.)) -> None:
+    def set_pos_linar_dist(self, R_min = np.float64(0.), R_max = np.float64(1.)) -> None:
         """ Position coordinat linar distribution of objects in ball-shaped claster """
         n : int = len(self)
         phi : FloatArray = np.random.rand(n) * 2 * np.pi
-        r : FloatArray = np.random.uniform(self.__softening, R, n)
+        r : FloatArray = np.random.uniform(R_min, R_max, n)
         theta : FloatArray = np.arccos(np.random.uniform(-1, 1, n))
         self.pos = np.array([r * np.sin(theta) * np.cos(phi) + self.pos_center[0, 0], 
             r * np.sin(theta) * np.sin(phi) + self.pos_center[0, 1], 
             r * np.cos(theta) + self.pos_center[0, 2]]).T
         pass
 
-    def set_pos_uniform_dist(self, R = np.float64(1.), p : FloatArray = np.random.uniform(0, 1, (0, 3))) -> None:
+    def set_pos_uniform_dist(self, R_min = np.float64(0.), R_max = np.float64(1.), p : FloatArray = np.random.uniform(0, 1, (0, 3))) -> None:
         """ Monte-carlo generator of uniform distributed coordinat 
         positions of objects in ball-shaped claster """
         n : int = len(self)
-        ip : FloatArray = np.append(p, np.random.uniform(0, R, (n - len(p), 3))
+        ip : FloatArray = np.append(p, np.random.uniform(0, R_max, (n - len(p), 3))
                                      * np.sign(np.random.randn(n - len(p), 3)), axis = 0)
-        fp : FloatArray = np.delete(ip, np.where(np.array(np.sum(ip**2, axis = 1) > R**2)
-                                     + np.array(np.sum(ip**2, axis = 1) < (self.__softening)**2)), axis = 0)
+        fp : FloatArray = np.delete(ip, np.where(np.array(np.sum(ip**2, axis = 1) > R_max**2)
+                                     + np.array(np.sum(ip**2, axis = 1) < (R_min)**2)), axis = 0)
         if not (len(fp) - n == 0):
-            return self.set_pos_uniform_dist(R, fp)
+            return self.set_pos_uniform_dist(R_min, R_max, fp)
         else: 
             self.pos = fp + self.pos_center
         pass
