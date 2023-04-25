@@ -194,13 +194,19 @@ def g_solver_nbe(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: Flo
     # Simulation Main Loop
     for i in trange(1, N):
         dt : np.float64 = t_eval[i] - t_eval[i-1]
+        #
+        # Classikal RK1 is:
+        # __vel += dt * getAcc_numba(__pos, __mass, G, softening)
+        # __pos += __vel * dt
+        #
+        # A little modification is:
         # (1/2) kick
-        # __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
+        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # drift
         __pos += __vel * dt
         # update accelerations
         # (1/2) kick
-        __vel += dt * getAcc_numba(__pos, __mass, G, softening)
+        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # save positions
         pos_save[i :, :] = __pos
         vel_save[i :, :] = __vel
