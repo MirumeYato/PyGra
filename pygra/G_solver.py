@@ -155,7 +155,7 @@ def rk4(dt, mass, pos, vel, G, softening):
     k2_dx, k2_dv = dt * np.stack((vel + 0.5 * k1_dv, getAcc_numba(pos + 0.5 * k1_dx, mass, G, softening)))
     k3_dx, k3_dv = dt * np.stack((vel + 0.5 * k2_dv, getAcc_numba(pos + 0.5 * k2_dx, mass, G, softening)))
     k4_dx, k4_dv = dt * np.stack((vel + k3_dv, getAcc_numba(pos + k3_dx, mass, G, softening)))
-    return np.stack((pos + (1/6.) * (k1_dx + 2. * k2_dx + 2. * k3_dx + k4_dx), vel+(1/6.) * (k1_dv + 2. * k2_dv + 2. * k3_dv + k4_dv)))
+    return np.stack((pos + (1/6.) * (k1_dx + 2. * k2_dx + 2. * k3_dx + k4_dx), vel + (1/6.) * (k1_dv + 2. * k2_dv + 2. * k3_dv + k4_dv)))
 
 def g_solver_nbrk(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, 
                  G: np.float64, softening: np.float64) -> tuple[FloatArray, FloatArray]:
@@ -164,14 +164,17 @@ def g_solver_nbrk(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: Fl
     __mass : FloatArray = mass.flatten()
     pos_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
     vel_save : FloatArray = np.empty((N, n, 3), dtype = np.float64)
-    pos_save[0,:,:] = pos
-    vel_save[0,:,:] = vel
+    pos_save[0, :, :] = pos
+    vel_save[0, :, :] = vel
+    __pos : FloatArray = pos.copy()
+    __vel : FloatArray = vel.copy()
     # Simulation Main Loop
-    for i in trange(1,N):
-        pos, vel = rk4(t_eval[i] - t_eval[i-1], __mass, pos, vel, G, softening)
+    for i in trange(1, N):
+        dt : np.float64 = t_eval[i] - t_eval[i-1]
+        __pos, __vel = rk4(dt, __mass, __pos, __vel, G, softening)
         # save positions
-        pos_save[i, :, :] = pos
-        vel_save[i, :, :] = vel
+        pos_save[i, :, :] = __pos
+        vel_save[i, :, :] = __vel
     return pos_save, vel_save
 
 #=======================#
@@ -192,13 +195,13 @@ def g_solver_nbe(mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: Flo
     for i in trange(1, N):
         dt : np.float64 = t_eval[i] - t_eval[i-1]
         # (1/2) kick
-        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
+        # __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
         # drift
         __pos += __vel * dt
         # update accelerations
         # (1/2) kick
-        __vel += 0.5 * dt * getAcc_numba(__pos, __mass, G, softening)
+        __vel += dt * getAcc_numba(__pos, __mass, G, softening)
         # save positions
-        pos_save[i,:,:] = __pos
-        vel_save[i,:,:] = __vel
+        pos_save[i :, :] = __pos
+        vel_save[i :, :] = __vel
     return pos_save, vel_save
