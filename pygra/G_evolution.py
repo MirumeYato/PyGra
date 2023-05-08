@@ -1,7 +1,7 @@
 #===============================#
 #                               #
 #             PyGra             #
-#                         v1.00 #
+#                         v1.01 #
 #================================
 #  ::Python N-body Simuation::  #
 #===============================#
@@ -25,6 +25,8 @@ from time import sleep
 import h5py
 import datetime
 from matplotlib import pyplot as plt
+from os import listdir
+from os.path import isfile, join
 
 # adding Folder_2/subfolder to the system path
 sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
@@ -52,33 +54,54 @@ def Evolution_help() -> None:
     """)
     pass
 
-def file_naming(n_bodies: int = 0, max_kyr : float = 0, special_name : str = "") -> str:
+def file_naming(start_kyr : float = 0, special_name : str = "") -> str:
     """
     Creates a unique file name for output files. 
     By default it will save data to path from 'G_evolution.directiry'
-    with name shape gsim_{}b_{}kyr_D{} (if special_name = "").
+    with name shape gsim_{}kyr (if special_name = "").
     In else cases set your file name by this value
 
     Parameters:
     - special_name (str): An optional string to custom name creation.
-    - n_bodies (int): Number of bodies ({}b)
-    - max_kyr (float): Masximum time of simulation in [kyr] ({}kyr)
-    (D{}) - date parameter
+    - start_kyr (float): Start time for this simulation file in [kyr] ({}kyr)
 
     Returns:
     - file_name (str): A string representing the unique file name.
     """
-    # get the current date and time
-    now = datetime.datetime.now()
     # create a unique file name
     if special_name != "" : file_name = special_name
-    else: file_name = ('gsim_{}b_{:.2g}s_{}.h5'.format(n_bodies, max_kyr, now.strftime('%y%m%d_%H(%M)'))).replace('+', '')
+    else: file_name = ('gsim_{:05.0f}yr.h5'.format(start_kyr * 1000))
     # print the file name
     return file_name
 
-def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatArray, time : FloatArray) -> None:
+def project_naming(special_name : str = "") -> str:
     """
-    Saves mass, position, and velocity data to an HDF5 file.
+    Creates a unique project name for output directory. 
+    By default it will save data to path from 'G_evolution.directiry'
+    with name shape gsim_{current date/time} (if special_name = "").
+    In else cases set your project name by this value
+
+    Parameters:
+    - special_name (str): An optional string to custom name creation.
+    ({}) - date parameter
+
+    Returns:
+    - dir_name (str): A string representing the unique directory name.
+    """
+    # get the current date and time
+    now = datetime.datetime.now()
+    # create a unique file name
+    if special_name != "" : dir_name = special_name
+    else: dir_name = '__gsim_{}'.format(now.strftime('%y%m%d_%H(%M)'))
+    # print the file name
+    return dir_name
+
+def save_data(file_name : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatArray, time : FloatArray) -> None:
+    """
+    Saves mass, position, and velocity data to an HDF5 file(s). 
+    If time range is more than (5 * 10**5) elements ,
+    than new file, started from (5 * 10**5 + 1) will be created.
+    Until the end of data simulation new filed will be created at the same scheme. 
 
     Parameters:
     - file_name (str): The path+name of the file to be created.
@@ -89,7 +112,7 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
     # Get number of time steps and number of bodies
     N, n, k = pos_t.shape
     # debug: print(N,n,k)
-    with h5py.File(file, 'w') as f:
+    with h5py.File(file_name, 'w') as f:
         # create a group for the positions
         pos_group = f.create_group('positions')
         # create a dataset for the positions
@@ -121,51 +144,56 @@ def save_data(file : str, mass : FloatArray, pos_t : FloatArray, vel_t : FloatAr
                 dtype = np.float64, compression = 'gzip', compression_opts = 9)
         # write the masses to the dataset
         time_dataset[:] = time
-        print ("Debug: Data saved in " + file + " successfully")
+        print ("Debug: Data saved in " + file_name + " successfully")
         pass
 
-def get_data(file, first_item : Optional[int] = None, 
+def get_data(path, first_item : Optional[int] = None, 
              last_item : Optional[int] = None, step : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
     """
     Open the HDF5 file with mass, position, and velocity data.
 
     Parameters:
-    - file_name (str): The path+name of the file to be created.
+    - path (str): The path to the file(s) (or file) to be readed.
     - mass (np.ndarray): A 1D NumPy array of mass values for each object.
     - pos_t (np.ndarray): A 3D NumPy array of position values for each object at each time step.
     - vel_t (np.ndarray): A 3D NumPy array of velocity values for each object at each time step.
     - step (int): If file is too big, than recommended to skip some data
     - step (int): If file is too big, than recommended to skip some data
     """
-    # open the HDF5 file
-    with h5py.File(file, 'r') as f:
-        # read the positions dataset
-        positions_array : FloatArray = f['positions/data'][first_item:last_item:step, :, :] # type: ignore
-        # read the velocities dataset
-        velocities_array : FloatArray = f['velocities/data'][first_item:last_item:step, :, :] # type: ignore
-        # read the masses dataset
-        mass_array : FloatArray = f['masses/data'][:] # type: ignore
-        # read the time dataset
-        time_array : FloatArray = f['time/data'][first_item:last_item:step] # type: ignore
+    positions_array : FloatArray = np.empty(0, dtype = np.float64)
+    velocities_array : FloatArray = np.empty(0, dtype = np.float64)
+    mass_array : FloatArray = np.empty(0, dtype = np.float64)
+    time_array : FloatArray = np.empty(0, dtype = np.float64)
+    # File case
+    if isfile(path) and path.endswith(".h5"): 
+        with h5py.File(path, 'r') as f:
+            # read the positions dataset
+            positions_array = f['positions/data'][first_item:last_item:step, :, :] # type: ignore
+            # read the velocities dataset
+            velocities_array = f['velocities/data'][first_item:last_item:step, :, :] # type: ignore
+            # read the masses dataset
+            mass_array = f['masses/data'][:] # type: ignore
+            # read the time dataset
+            time_array = f['time/data'][first_item:last_item:step] # type: ignore
+    # Directory case
+    else:
+        print ("Error: path is not file '.h5'")
     return mass_array, positions_array, velocities_array, time_array
 
 class G_evolution(G_bodies):
     def __init__(self, objects : G_bodies, time_arr : FloatArray = np.empty(0, dtype = np.float64), 
-                 directory : str = "../output/__run_0/") -> None:
+                 directory : str = project_naming()) -> None:
         self.__evolution_moments : FloatArray = time_arr
         self.mass : FloatArray = objects.mass
         self.__pos : FloatArray = objects.pos
         self.__vel : FloatArray = objects.vel
         self.__directory : str = directory
-        for i in range(100):
-            try:
-                os.makedirs(self.__directory)
-                print("Directory created successfully! (path is "+self.__directory+")")
-                break
-            except OSError as error:
-                self.__directory = "../output/__run_"+str(i)+"/"
-                if i == 99: print(f"Directory creation failed: {error}")
-        self.__file : str = file_naming(n_bodies = self.mass.shape[0], max_kyr = self.__evolution_moments[-1])
+        try:
+            os.makedirs(self.__directory)
+            print("Debug: Directory created successfully! (path is "+self.__directory+")")
+        except OSError as error:
+            print(f"Error: Directory creation failed: {error}")
+        self.__file : str = file_naming(start_kyr = 0)
         super().__init__(self.mass, self.__pos, self.__vel)
         self.__G, self.__softening = self.get_G(), self.get_softening()
         pass
@@ -181,26 +209,28 @@ class G_evolution(G_bodies):
         """ Returns (Number of evolution moments, number of bodies) """
         return (self.__evolution_moments.shape[0], self.mass.shape[0])
 
-    def update_file_name(self, number : int = 0, final_time : float = 0, custom_name : str = "") -> None:
+    def update_file_name(self, start_time : Optional[float] = None, custom_name : str = "") -> None:
         """ update file name """
-        if custom_name == "": self.__file = file_naming(special_name = custom_name)
-        else :
-            if not final_time: final_time = self.__evolution_moments[-1]
-            if not number: number = self.mass.shape[0]
-            self.__file = file_naming(n_bodies = number, max_kyr = final_time)
+        if start_time == None: start_time = self.__evolution_moments[0] # ! FIX !
+        self.__file = file_naming(start_kyr = start_time, special_name = custom_name) # type: ignore
         pass
 
-    def get_file(self) -> str:
+    def update_dir_name(self, custom_name : str = "") -> None:
+        """ update output directory name """
+        self.__directory = project_naming(special_name = custom_name)
+        pass
+
+    def get_file(self) -> tuple[str, str]:
         """ Returns file name and path """
-        return self.__directory + self.__file
+        return self.__directory, self.__file
 
     def set_time_range(self, time_arr : FloatArray) -> None:
         """
         Set massive of compiling time. 
-        It are moments that will be actually calculated (gives impact on accuracy) 
+        - time_arr (np.ndarray): Massiv of moments that will be actually calculated (gives impact on accuracy) 
         """
         self.__evolution_moments = time_arr
-        self.update_file_name(final_time = self.__evolution_moments[-1])
+        self.update_file_name(start_time = self.__evolution_moments[0]) # ! FIX !
         pass
 
     def solve_nbl(self, method : str = 'dop853', 
@@ -219,21 +249,29 @@ class G_evolution(G_bodies):
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
         Recommended to use 'solve' method for simulation, as it well integrated at class.
-        But scipy here gives intrestiong instruments for result analysis.
-        This method returns bunch object with the fields defined in documentation:
+        Scipy gives special instruments for result analysis, here we get from it only standart data.
+        Originally this method returns bunch object with the fields defined in documentation:
         https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html
 
-        to get from this object position and velositios you need to use '.y' method
+        We get from this object position and velositios by '.y' method
             vel_evol = result.y[:3*n,:].reshape(3, n, N)
             pos_evol = result.y[3*n:,:].reshape(3, n, N)
             where - '3' is number of axes, 'n' - number of bodies, 'N' - len of 'evolution_moments'
                ...
         """
         max_dt = np.max(self.__evolution_moments[1:] - self.__evolution_moments[:-1])
-        return g_solver_scp(method, self.mass, self.__pos, self.__vel, self.__evolution_moments, max_dt,
+        sol = g_solver_scp(method, self.mass, self.__pos, self.__vel, self.__evolution_moments, max_dt,
                              self.__G, self.__softening, _rtol, _atol)
+        # Update time. Scipy uses dynamical time step.
+        self.set_time_range(sol.t)
+        # Unify data
+        pos_t, vel_t = (
+            sol.y[3 * self.__len__()[1]:].T.reshape((self.__len__()[0], self.__len__()[1], 3)), 
+            sol.y[:3 * self.__len__()[1]].T.reshape((self.__len__()[0], self.__len__()[1], 3)))
+        return pos_t, vel_t 
     
-    def solve_rk4(self) -> tuple[FloatArray, FloatArray]:
+    def solve_rk4(self, method : str = '', 
+                  _rtol: float = float(0), _atol: float = float(0)) -> tuple[FloatArray, FloatArray]:
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
         Recommended to use 'solve' method for simulation, as it well integrated at class.
@@ -242,7 +280,8 @@ class G_evolution(G_bodies):
         """
         return g_solver_nbrk(self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, self.__softening)
     
-    def solve_euler(self) -> tuple[FloatArray, FloatArray]:
+    def solve_euler(self, method : str = '', 
+                  _rtol: float = float(0), _atol: float = float(0)) -> tuple[FloatArray, FloatArray]:
         """ 
         Predict or simulate positions and velocities at times in 'evolution_moments'. 
         Recommended to use 'solve' method for simulation, as it well integrated at class.
@@ -251,51 +290,90 @@ class G_evolution(G_bodies):
         """
         return g_solver_nbe(self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, self.__softening)        
 
-    def solve(self, method : str = 'numbalsoda', sub_method = None,  
-              _rtol: float = float(1e-15), _atol: float = float(1e-15)) -> None:
+    def solve(self, method : str = 'numbalsoda', sub_method : str  = 'dop853',  
+              _rtol: float = float(1e-15), _atol: float = float(1e-15), final_time_leth : Optional[int] = None, 
+              max_data_amount : int = 5 * 10**5 + 1) -> None:
         """
         Solves N-body issue using the specified method, or a default method (numbalsoda dop853) if none is provided.
+
+        NOTE:
+        For cases when number of time steps (time_arr lenth) is more than 'max_data_amount' (default is 
+        5 * 10**5 + 1) steps, than program can reach limitation of memory usage. Thats why all data will 
+        be saved into file, deleted from operational memory and new simulation begins from max_data_amount
+        step until the end (or again new file will be created).  
+        If you don`t want to save each point of data you can use final_time_leth parameter. Programm still will 
+        work with cycles, but data saving would skip ponts with step = len(time_arr)/final_time_leth
         
-        Args:
-        equation (str): The equation to solve.
-        method (str, optional): The method to use for solving the equation. If None, a default method will be used.
+        Parameters:
+        - method (str, optional): The method to use for solving the equation. If None, a default method will be used.
+        - sub_method (str, optional): for 'numbalsoda' or 'scipy' methods
+        - final_time_leth (int, optional): Final lenth of saving data. More onfo in 'NOTE'.
+        - max_data_amount (int, optional): Max lenth of simulation data array. Note that its true leth is (max_data_amount * 3 (coord) * N_bodies). More onfo in 'NOTE'.
         
-        Returns:
-        The solution to the equation.
+        Returns nothing. Create a project at pygra/output/__gsim...
+        It's include .h5 files with simulated data.
         """
+        if not final_time_leth: final_time_leth = self.__evolution_moments.shape[0]
+        elif final_time_leth < 99: raise ValueError('''
+        Error: Choosen parameter final_time_leth are too small. Decreasing of this parameter
+        wouldn't make simulation faster. It affects only representation of saveing data. Make it 
+        small only in cases of memory saving.
+        ''')
         # Determine the method to use
-        if method == 'numbalsoda':
-            if sub_method == 'dop853' or sub_method == None:
-                pos_t, vel_t = self.solve_nbl('dop853', _rtol, _atol)
-            elif sub_method == 'lsoda':
-                pos_t, vel_t = self.solve_nbl('lsoda', _rtol, _atol)
+        if np.array([method]) == 'numbalsoda':
+            if (np.array([sub_method]) == np.array(['dop853', 'lsoda'])).any():
+                solve_func = G_evolution.solve_nbl
             else:
-                raise ValueError('Invalid sub-method specified for numbalsoda.')
-        elif method == 'scipy':
-            if sub_method == 'RK45':
-                sol = self.solve_scipy('RK45', _rtol, _atol)
-            elif sub_method == 'RK23':
-                sol = self.solve_scipy('RK23', _rtol, _atol)
-            elif sub_method == 'DOP853':
-                sol = self.solve_scipy('DOP853', _rtol, _atol)
-            elif sub_method == 'Radau':
-                sol = self.solve_scipy('Radau', _rtol, _atol)
-            elif sub_method == 'BDF':
-                sol = self.solve_scipy('BDF', _rtol, _atol)
-            elif sub_method == 'LSODA':
-                sol = self.solve_scipy('LSODA', _rtol, _atol)
+                raise ValueError('Error: Invalid sub-method specified for numbalsoda.')
+        elif np.array([method]) == 'scipy':
+            if (np.array([sub_method]) == np.array(['RK45', 'RK23', 'DOP853', 'LSODA', 'BDF', 'Radau'])).any():
+                solve_func = G_evolution.solve_scipy
             else:
-                raise ValueError('Invalid sub-method specified for scipy.')
-            self.set_time_range(sol.t)
-            pos_t, vel_t = (
-                sol.y[3 * self.__len__()[1]:].T.reshape((self.__len__()[0], self.__len__()[1], 3)), 
-                sol.y[:3 * self.__len__()[1]].T.reshape((self.__len__()[0], self.__len__()[1], 3)))
+                raise ValueError('Error: Invalid sub-method specified for scipy.')
         elif method == 'RK4':
-            pos_t, vel_t = self.solve_rk4()
+            solve_func = G_evolution.solve_rk4
         elif method == 'Euler':
-            pos_t, vel_t = self.solve_euler()
+            solve_func = G_evolution.solve_euler
         else:
-            raise ValueError('Invalid method specified.')
-        save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
+            raise ValueError('Error: Invalid method specified.')
+        
+        #================================#
+        # Here possible to make some dinamyc time step correction.
+        # For example: If total energy is lost too much in some caltuclated part - than 
+        # from the moment right before delete data and solve again with step lower by some times.
+        #================================#
+        __evolution_moments_True: FloatArray = np.copy(self.__evolution_moments)
+        skip_step = __evolution_moments_True.shape[0] / final_time_leth
+        # pos_t_fin, vel_t_fin = np.empty()...
+        N_iter : int = int(np.ceil(self.__evolution_moments.shape[0] / max_data_amount))
+        for iteration in range(N_iter-1):
+            self.set_time_range(__evolution_moments_True[(iteration) * max_data_amount:(iteration + 1) * max_data_amount])
+            # Start simulation and get data
+            pos_t, vel_t = solve_func(self, sub_method, _rtol, _atol)
+            # if skip_step > 1:
+            # here should be branch to cases with one file 
+            # pos_t_fin, vel_t_fin = pos_t[ctoto:ctoto:skip_step, ;, ;], vel_t[ctoto:ctoto:skip_step, ;, ;]
+            # else: 
+            self.update_file_name()
+            # create a new HDF5 file
+            save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
+            # finally:
+            del pos_t
+            del vel_t
+        self.set_time_range(__evolution_moments_True[(N_iter - 1) * max_data_amount:])
+        # Start simulation and get data
+        pos_t, vel_t = solve_func(self, sub_method, _rtol, _atol)
+        # if skip_step > 1:
+        # here should be branch to cases with one file 
+        # pos_t_fin, vel_t_fin = pos_t[ctoto:ctoto:skip_step, ;, ;], vel_t[ctoto:ctoto:skip_step, ;, ;]
+        # else: 
+        self.update_file_name()
         # create a new HDF5 file
+        save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
+        # finally:
+        del pos_t
+        del vel_t
+        # Set back true time array massive
+        self.set_time_range(__evolution_moments_True)
+        # create a file with simulation results info
         pass
