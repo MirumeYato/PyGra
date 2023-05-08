@@ -84,11 +84,14 @@ def g_solver_nbl(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArr
                   softening: np.float64, _rtol: float = float(1e-15), _atol: float = float(1e-15)) -> tuple[FloatArray, FloatArray]:
     """ 
     This function initializate ODE solver for bodies with [mass,pos,vel]. Time limit is N*dt and dt is step. 
-    f :
-        is name of ode method. Numbalsoda have  'dop853' and 'lsoda' methods.
-    _rtol and _atol: 
-        is accurasity of solution. 
-    return:     [pos(t), vel(t)] for each t in range (0.,N*dt,N)
+
+    Parameters:
+    - _method: Name of ode method. Numbalsoda have  'dop853' and 'lsoda' methods.
+    - _rtol: accurasity of solution. 
+    - _atol: accurasity of solution. 
+    
+    Returns:
+    - [pos(t), vel(t)] for each t in range (0.,N*dt,N)
     """
 
     n : int = mass.shape[0]
@@ -125,9 +128,10 @@ def g_ODE_scipy(t, u, G, softening, mass, n):
 def g_solver_scp(_method : str, mass: FloatArray, pos: FloatArray, vel: FloatArray, t_eval: FloatArray, max_dt: np.float64,
                   G: np.float64, softening: np.float64, _rtol: float = float(1e-13), _atol: float = float(1e-13)):
     """ 
-    methods  Explicit: 'DOP853','RK23', 'RK45', 'LSODA'
-    Implicit : 'BDF', 'Radau'
-    more info https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html#scipy.integrate.solve_ivp
+    Parameters:
+    - _method: methods  Explicit: 'DOP853','RK23', 'RK45', 'LSODA'. Implicit : 'BDF', 'Radau'. More info https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html#scipy.integrate.solve_ivp
+    - _rtol: accurasity of solution. 
+    - _atol: accurasity of solution. 
     """
     # Set the initial conditions
     n : int = mass.shape[0]
