@@ -54,7 +54,7 @@ def Evolution_help() -> None:
     """)
     pass
 
-def file_naming(start_kyr : float = 0, special_name : str = "") -> str:
+def file_naming(start_yr : float = 0, special_name : str = "") -> str:
     """
     Creates a unique file name for output files. 
     By default it will save data to path from 'G_evolution.directiry'
@@ -70,7 +70,7 @@ def file_naming(start_kyr : float = 0, special_name : str = "") -> str:
     """
     # create a unique file name
     if special_name != "" : file_name = special_name
-    else: file_name = ('gsim_{:05.0f}yr.h5'.format(start_kyr * 1000))
+    else: file_name = ('gsim_{:05.0f}yr.h5'.format(start_yr/10**7))
     # print the file name
     return file_name
 
@@ -92,7 +92,7 @@ def project_naming(special_name : str = "") -> str:
     now = datetime.datetime.now()
     # create a unique file name
     if special_name != "" : dir_name = special_name
-    else: dir_name = '__gsim_{}'.format(now.strftime('%y%m%d_%H(%M)'))
+    else: dir_name = '../output/__gsim_{}'.format(now.strftime('%y%m%d_%H(%M)'))
     # print the file name
     return dir_name
 
@@ -193,7 +193,7 @@ class G_evolution(G_bodies):
             print("Debug: Directory created successfully! (path is "+self.__directory+")")
         except OSError as error:
             print(f"Error: Directory creation failed: {error}")
-        self.__file : str = file_naming(start_kyr = 0)
+        self.__file : str = file_naming(start_yr = 0)
         super().__init__(self.mass, self.__pos, self.__vel)
         self.__G, self.__softening = self.get_G(), self.get_softening()
         pass
@@ -212,7 +212,7 @@ class G_evolution(G_bodies):
     def update_file_name(self, start_time : Optional[float] = None, custom_name : str = "") -> None:
         """ update file name """
         if start_time == None: start_time = self.__evolution_moments[0] # ! FIX !
-        self.__file = file_naming(start_kyr = start_time, special_name = custom_name) # type: ignore
+        self.__file = file_naming(start_yr = start_time, special_name = custom_name) # type: ignore
         pass
 
     def update_dir_name(self, custom_name : str = "") -> None:
@@ -290,9 +290,8 @@ class G_evolution(G_bodies):
         """
         return g_solver_nbe(self.mass, self.__pos, self.__vel, self.__evolution_moments, self.__G, self.__softening)        
 
-    def solve(self, method : str = 'numbalsoda', sub_method : str  = 'dop853',  
-              _rtol: float = float(1e-15), _atol: float = float(1e-15), final_time_leth : Optional[int] = None, 
-              max_data_amount : int = 5 * 10**5 + 1) -> None:
+    def solve(self, method : str = 'numbalsoda', sub_method : str  = 'dop853', _rtol: float = float(1e-15), 
+              _atol: float = float(1e-15), max_data_amount : int = 5 * 10**5 + 1) -> None:
         """
         Solves N-body issue using the specified method, or a default method (numbalsoda dop853) if none is provided.
 
@@ -301,24 +300,15 @@ class G_evolution(G_bodies):
         5 * 10**5 + 1) steps, than program can reach limitation of memory usage. Thats why all data will 
         be saved into file, deleted from operational memory and new simulation begins from max_data_amount
         step until the end (or again new file will be created).  
-        If you don`t want to save each point of data you can use final_time_leth parameter. Programm still will 
-        work with cycles, but data saving would skip ponts with step = len(time_arr)/final_time_leth
         
         Parameters:
         - method (str, optional): The method to use for solving the equation. If None, a default method will be used.
         - sub_method (str, optional): for 'numbalsoda' or 'scipy' methods
-        - final_time_leth (int, optional): Final lenth of saving data. More onfo in 'NOTE'.
         - max_data_amount (int, optional): Max lenth of simulation data array. Note that its true leth is (max_data_amount * 3 (coord) * N_bodies). More onfo in 'NOTE'.
         
         Returns nothing. Create a project at pygra/output/__gsim...
         It's include .h5 files with simulated data.
         """
-        if not final_time_leth: final_time_leth = self.__evolution_moments.shape[0]
-        elif final_time_leth < 99: raise ValueError('''
-        Error: Choosen parameter final_time_leth are too small. Decreasing of this parameter
-        wouldn't make simulation faster. It affects only representation of saveing data. Make it 
-        small only in cases of memory saving.
-        ''')
         # Determine the method to use
         if np.array([method]) == 'numbalsoda':
             if (np.array([sub_method]) == np.array(['dop853', 'lsoda'])).any():
@@ -343,36 +333,20 @@ class G_evolution(G_bodies):
         # from the moment right before delete data and solve again with step lower by some times.
         #================================#
         __evolution_moments_True: FloatArray = np.copy(self.__evolution_moments)
-        skip_step = __evolution_moments_True.shape[0] / final_time_leth
-        # pos_t_fin, vel_t_fin = np.empty()...
         N_iter : int = int(np.ceil(self.__evolution_moments.shape[0] / max_data_amount))
-        for iteration in range(N_iter-1):
+        for iteration in trange(N_iter):
             self.set_time_range(__evolution_moments_True[(iteration) * max_data_amount:(iteration + 1) * max_data_amount])
+            if self.__evolution_moments.shape[0] < 2: 
+                print("Debug: last file was not created. Too short lenth of simulation's time_array (less than 2). It doesn't affect much on results.")
+                break
             # Start simulation and get data
             pos_t, vel_t = solve_func(self, sub_method, _rtol, _atol)
-            # if skip_step > 1:
-            # here should be branch to cases with one file 
-            # pos_t_fin, vel_t_fin = pos_t[ctoto:ctoto:skip_step, ;, ;], vel_t[ctoto:ctoto:skip_step, ;, ;]
-            # else: 
+            # Choose name for a new HDF5 file, create it and save data into it 
             self.update_file_name()
-            # create a new HDF5 file
-            save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
-            # finally:
+            save_data(self.__directory + '/' + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
+            # finally clear memory
             del pos_t
             del vel_t
-        self.set_time_range(__evolution_moments_True[(N_iter - 1) * max_data_amount:])
-        # Start simulation and get data
-        pos_t, vel_t = solve_func(self, sub_method, _rtol, _atol)
-        # if skip_step > 1:
-        # here should be branch to cases with one file 
-        # pos_t_fin, vel_t_fin = pos_t[ctoto:ctoto:skip_step, ;, ;], vel_t[ctoto:ctoto:skip_step, ;, ;]
-        # else: 
-        self.update_file_name()
-        # create a new HDF5 file
-        save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
-        # finally:
-        del pos_t
-        del vel_t
         # Set back true time array massive
         self.set_time_range(__evolution_moments_True)
         # create a file with simulation results info
