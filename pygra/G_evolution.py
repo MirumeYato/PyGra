@@ -315,9 +315,13 @@ class G_evolution(G_bodies):
         """
         if not final_time_leth: final_time_leth = self.__evolution_moments.shape[0]
         elif final_time_leth < 99: raise ValueError('''
-        Error: Choosen parameter final_time_leth are too small. Decreasing of this parameter
+        Error: Choosen parameter final_time_leth is too small. Decreasing of this parameter
         wouldn't make simulation faster. It affects only representation of saveing data. Make it 
         small only in cases of memory saving.
+        ''')
+        elif final_time_leth > self.__evolution_moments.shape[0]: raise ValueError('''
+        Error: Choosen parameter final_time_leth is bigger than actual lenth of simulated data. 
+        Make time_array bigger if you want more precise simulation.
         ''')
         # Determine the method to use
         if np.array([method]) == 'numbalsoda':
@@ -342,22 +346,27 @@ class G_evolution(G_bodies):
         # For example: If total energy is lost too much in some caltuclated part - than 
         # from the moment right before delete data and solve again with step lower by some times.
         #================================#
+
+        # Save original time array (that would be solved)
         __evolution_moments_True: FloatArray = np.copy(self.__evolution_moments)
-        skip_step = __evolution_moments_True.shape[0] / final_time_leth
-        # pos_t_fin, vel_t_fin = np.empty()...
-        N_iter : int = int(np.ceil(self.__evolution_moments.shape[0] / max_data_amount))
-        for iteration in range(N_iter-1):
+        # Define step for saving data (by default all data will be saved or step = 1)
+        skip_step = int(np.floor(__evolution_moments_True.shape[0] / final_time_leth))
+        # 
+        if skip_step > 1:
+            pos_t_fin : FloatArray = np.empty((final_time_leth, self.__len__()[1], 3), dtype = np.float64)
+            vel_t_fin : FloatArray = np.empty((final_time_leth, self.__len__()[1], 3), dtype = np.float64)
+        N_iter : int = int(np.ceil(__evolution_moments_True.shape[0] / max_data_amount))
+        for iteration in range(N_iter - 1):
             self.set_time_range(__evolution_moments_True[(iteration) * max_data_amount:(iteration + 1) * max_data_amount])
             # Start simulation and get data
             pos_t, vel_t = solve_func(self, sub_method, _rtol, _atol)
-            # if skip_step > 1:
-            # here should be branch to cases with one file 
-            # pos_t_fin, vel_t_fin = pos_t[ctoto:ctoto:skip_step, ;, ;], vel_t[ctoto:ctoto:skip_step, ;, ;]
-            # else: 
-            self.update_file_name()
-            # create a new HDF5 file
-            save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
-            # finally:
+            if skip_step > 1:
+                # here should be branch to cases with one file 
+                pos_t_fin, vel_t_fin = pos_t[self.__evolution_moments[0]:self.__evolution_moments[-1]:skip_step, :, :], vel_t[ctoto:ctoto:skip_step, :, :]
+            else: 
+                self.update_file_name()
+                # create a new HDF5 file
+                save_data(self.__directory + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
             del pos_t
             del vel_t
         self.set_time_range(__evolution_moments_True[(N_iter - 1) * max_data_amount:])
