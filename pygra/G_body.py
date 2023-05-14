@@ -1,7 +1,7 @@
 #===============================#
 #                               #
 #             PyGra             #
-#                         v1.00 #
+#                         v1.02 #
 #===============================#
 #  ::Python N-body Simuation::  #
 #===============================#
@@ -35,7 +35,7 @@ class G_body:
     # Newton's Gravitational Constant # km⋅M⊙−1⋅(km/s)**2
     __G : np.float64 = np.float64(3.086 * 10**13 / 233.0) # approx 4.3009172706*3.086*10**10
     def __init__(self, mass : FloatArray, pos : FloatArray, 
-                 vel : FloatArray = np.array([[0., 0., 0.]])) -> None:        
+                 vel : FloatArray = np.zeros((1,3), dtype = np.float64)) -> None:        
         # positions in [km]
         self.pos : FloatArray = pos
         # velosities in [km/s]
@@ -95,6 +95,12 @@ class G_body:
             print("Wrong meaning of the distance")
         finally:
             return p
+        
+    def get_pos(self) -> FloatArray:
+        return self.pos
+
+    def get_vel(self) -> FloatArray:
+        return self.vel
     
     def debug_print(self) -> None:
         """ Debug method. Print out properties of created object """
@@ -119,6 +125,13 @@ class G_bodies(G_body):
     def get_mass_center(self) -> FloatArray:
         """ Returns position of bodies's mass center """
         return np.sum(self.pos * self.mass, axis = 0) / np.sum(self.mass)
+    
+    def set_system_rest(self) -> None:
+        """ Choose your cordinte system as mass center that's moving 
+        the same at initial moment """
+        V_sys : FloatArray = self.mass * self.vel / np.sum(self.mass)
+        self.vel -= V_sys
+        pass
 
     def get_PE(self, soft : np.float64) -> FloatArray:
         """ Get potencial energy of each bodies in system """
@@ -163,27 +176,27 @@ class G_cluster(G_bodies):
         pass
 
     # Position init
-    def set_pos_linar_dist(self, R = np.float64(1.)) -> None:
+    def set_pos_linar_dist(self, R_min = np.float64(0.), R_max = np.float64(1.)) -> None:
         """ Position coordinat linar distribution of objects in ball-shaped claster """
         n : int = len(self)
         phi : FloatArray = np.random.rand(n) * 2 * np.pi
-        r : FloatArray = np.random.uniform(self.__softening, R, n)
+        r : FloatArray = np.random.uniform(R_min, R_max, n)
         theta : FloatArray = np.arccos(np.random.uniform(-1, 1, n))
         self.pos = np.array([r * np.sin(theta) * np.cos(phi) + self.pos_center[0, 0], 
             r * np.sin(theta) * np.sin(phi) + self.pos_center[0, 1], 
             r * np.cos(theta) + self.pos_center[0, 2]]).T
         pass
 
-    def set_pos_uniform_dist(self, R = np.float64(1.), p : FloatArray = np.random.uniform(0, 1, (0, 3))) -> None:
+    def set_pos_uniform_dist(self, R_min = np.float64(0.), R_max = np.float64(1.), p : FloatArray = np.random.uniform(0, 1, (0, 3))) -> None:
         """ Monte-carlo generator of uniform distributed coordinat 
         positions of objects in ball-shaped claster """
         n : int = len(self)
-        ip : FloatArray = np.append(p, np.random.uniform(0, R, (n - len(p), 3))
+        ip : FloatArray = np.append(p, np.random.uniform(0, R_max, (n - len(p), 3))
                                      * np.sign(np.random.randn(n - len(p), 3)), axis = 0)
-        fp : FloatArray = np.delete(ip, np.where(np.array(np.sum(ip**2, axis = 1) > R**2)
-                                     + np.array(np.sum(ip**2, axis = 1) < (self.__softening)**2)), axis = 0)
+        fp : FloatArray = np.delete(ip, np.where(np.array(np.sum(ip**2, axis = 1) > R_max**2)
+                                     + np.array(np.sum(ip**2, axis = 1) < (R_min)**2)), axis = 0)
         if not (len(fp) - n == 0):
-            return self.set_pos_uniform_dist(R, fp)
+            return self.set_pos_uniform_dist(R_min, R_max, fp)
         else: 
             self.pos = fp + self.pos_center
         pass
@@ -238,25 +251,25 @@ def get_Time_rel(bodies: G_bodies) -> np.float64:
     G : np.float64 = bodies.get_G()
     R_cl : np.float64 = 0.5 * max(np.sqrt(np.sum(bodies.pos * bodies.pos, axis = 1)))
     M_cl : np.float64 = np.sum(bodies.mass)
-    return N / (25.5*np.log10(0.5 * N)) * np.sqrt(R_cl**(3) / (G*M_cl))
+    return N / (25.5 * np.log10(0.5 * N)) * np.sqrt(R_cl**(3) / (G * M_cl))
 
 def get_Vel_orb(bodies_1: G_body, bodies_2: G_body, ecc = np.float64(0.)):
     """
     Calculates velocities in apocenter for elleptic orbit with semi-major axis {sm_axis}  and eccentriciry {ecc}. 
-    By default sm_axis has auto-definition [pc] and ecc=0.
+    By default ecc = 0. sm_axis has auto-definition in [pc].
 
-    We imply no bodies size and use only sum of mass for calculations and distance between bodies.
+    We imply no bodies size and use only sum of mass for each bodies structures (if there are many) 
+    for calculations and distance between bodies.
 
     We interested to find velocities in center of mass system
     in system with center in one of the bodies formula is:
-        v**2=G*(M1+M2)*(2/r-1/a), where r - relational distance between bodies
-    and a is semi-major axis for orbit in this relative system.
+        v**2 = G * (M1 + M2) * (2 / r - 1 / a), where r - relational distance between bodies
+    and a is semi-major axis for orbit in this relative system, a = r_max / (1 + ecc).
     
-
-    We want to work in centr of mass system, where both bodies have unique orbits parameters. 
-        v_i**2=G*(M1+M2)*(2/r-1/(a1+a2))/(Mi/Mj+1)**2
-    if masses not equal, than orbits is not symmetrical. 
-    If you want to get orbit parameters for bodies_2 - swap order in function argument. 
+    We need to change our system to resting system of one body and set here wanted parameters.
+    For simlifing we use apocenter moment (as initial), so semi-major will be difened automaticly.
+    Then |v1*| = 0, |v2*| = |v1| + |v2|. In mass center system m1* |v1| = m2 * |v2|, so 
+    back to this system we get |v1| = |v2*| / (1 + m1/m2) and |v2| = |v2*| / (1 + m2/m1).
     """
     
     distance : np.float64 = np.sqrt(np.sum((bodies_1.get_mass_center() - bodies_2.get_mass_center())**2))
@@ -264,24 +277,22 @@ def get_Vel_orb(bodies_1: G_body, bodies_2: G_body, ecc = np.float64(0.)):
     M1 : np.float64 = np.sum(bodies_1.mass)
     M2 : np.float64 = np.sum(bodies_2.mass)
     # We get mass's center positions of each bodies
-    # and define distance between them as (sm_axis_1+sm_axis_2)*(1+ecc) - apocenter 
+    # and define distance between them as sm_axis * (1 + ecc) - apocenter 
     # or perecenter if ecc < 0
-    sm_axis_1 : np.float64 = distance / (1. + ecc) / (1. + M1/M2)
-    sm_axis_2 : np.float64 = distance / (1. + ecc) / (1. + M2/M1)
-    # This function works only if ecc1 = ecc2 = ecc
-    print(f"Debug: Orbit parameters is sm_axis_1 = {sm_axis_1:.3}, sm_axis_2 = {sm_axis_1:.3}")
-    print(f" Eccetricity_1 = Eccetricity_2 = {ecc:.3}")
+    sm_axis : np.float64 = distance / (1. + ecc) 
+    # We choose bodies_1 as resting object.
+    print(f"Debug: Orbit parameters is sm_axis = {sm_axis:.3}")
+    print(f"Eccetricity = {ecc:.3}")
     # Orbit velocity vector lenth for bodies_1 is:
-    return np.sqrt(G * (M1 + M2) / (M1/M2 + 1)**2 * (2/distance - 1/(sm_axis_1 + sm_axis_2)))
+    return np.sqrt(G * (M1 + M2) * (2/distance - 1/(sm_axis))) / (M1/M2 + 1), np.sqrt(G * (M1 + M2) * (2/distance - 1/(sm_axis))) / (M2/M1 + 1)
    
 def get_Period_orb(bodies_1: G_body, bodies_2: G_body,
                    time_delta: float, ecc: float = 0.) -> float:
-    # Work only in cases when ecc1 = ecc2 = ecc
     G : np.float64 = bodies_1.get_G()
     M1 : np.float64 = np.sum(bodies_1.mass)
     M2 : np.float64 = np.sum(bodies_2.mass)
     distance : np.float64 = np.sqrt(np.sum(
         (bodies_1.get_mass_center() - bodies_2.get_mass_center())**2))
-    # full formula is 2*np.pi * np.sqrt( (sm_axis_1+sm_axis_2)**3 / (G*(M1+M2)) ) / time_delta, 
-    # where sm_axis is semi-major axis for each body in mass center  
+    # full formula is 2 * np.pi * np.sqrt( sm_axis**3 / (G * (M1 + M2)) ) / time_delta, 
+    # where sm_axis is semi-major axis for in resting system for one of the bodies  
     return 2 * np.pi * np.sqrt( (distance/(1. + ecc))**3 / (G * (M1 + M2)) ) / time_delta
