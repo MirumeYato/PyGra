@@ -1,7 +1,7 @@
 #===============================#
 #                               #
 #             PyGra             #
-#                         v1.01 #
+#                         v1.02 #
 #================================
 #  ::Python N-body Simuation::  #
 #===============================#
@@ -147,18 +147,20 @@ def save_data(file_name : str, mass : FloatArray, pos_t : FloatArray, vel_t : Fl
         print ("Debug: Data saved in " + file_name + " successfully")
         pass
 
-def get_data(path, first_item : Optional[int] = None, 
-             last_item : Optional[int] = None, step : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
+def get_data(path : str, first_item : Optional[int] = None, last_item : Optional[int] = None, 
+             step : Optional[int] = None) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
     """
-    Open the HDF5 file with mass, position, and velocity data.
+    Opens the HDF5 file with mass, position, velocity and time data.
 
     Parameters:
     - path (str): The path to the file(s) (or file) to be readed.
-    - mass (np.ndarray): A 1D NumPy array of mass values for each object.
-    - pos_t (np.ndarray): A 3D NumPy array of position values for each object at each time step.
-    - vel_t (np.ndarray): A 3D NumPy array of velocity values for each object at each time step.
-    - step (int): If file is too big, than recommended to skip some data
-    - step (int): If file is too big, than recommended to skip some data
+    - step (int): If file is too big, than recommended to skip some data.
+
+    Returns:
+    - mass_array (np.ndarray): A 1D NumPy array of mass values for each object.
+    - positions_array (np.ndarray): A 3D NumPy array of position values for each object at each time step.
+    - velocities_array (np.ndarray): A 3D NumPy array of velocity values for each object at each time step.
+    - time_array (np.ndarray): A 1D NumPy array of time fot every body at sertain index.
     """
     positions_array : FloatArray = np.empty(0, dtype = np.float64)
     velocities_array : FloatArray = np.empty(0, dtype = np.float64)
@@ -179,6 +181,45 @@ def get_data(path, first_item : Optional[int] = None,
     else:
         print ("Error: path is not file '.h5'")
     return mass_array, positions_array, velocities_array, time_array
+
+def get_data_from_dir(path : str, shape_obj : tuple[int, int], 
+                      step_size : int = 10) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
+    """
+    Opens the directory with HDF5 files with mass, position, velocity and time data.
+    Use this function when data of your simulation is determined by time in case of operational memory usage. 
+    Recommended to use big step size or  get_data function with certain first-last items.
+
+    Parameters:
+    - path (str): The path to the file(s) (or file) to be readed.
+    - shape_obj (tuple([int],[int]))
+    - step (int): If file is too big, than recommended to skip some data.
+
+    Returns:
+    - mass_array (np.ndarray): A 1D NumPy array of mass values for each object.
+    - positions_array (np.ndarray): A 3D NumPy array of position values for each object at each time step.
+    - velocities_array (np.ndarray): A 3D NumPy array of velocity values for each object at each time step.
+    - time_array (np.ndarray): A 1D NumPy array of time fot every body at sertain index.
+    """
+    n_t, n_b = shape_obj
+    if step_size > 1: n_t = int(np.floor((n_t + 1) / step_size))
+    # we need only files with .h5 format
+    files_arr = [x for x in os.listdir(path) if x.endswith(".h5")] 
+    # Calculate shorted (correleted to step size) lenth of loading array.
+    N_iter = int(np.floor(n_t / len(files_arr)))
+    # Prepeare empty arrays
+    pos : FloatArray = np.empty((n_t, n_b, 3), dtype = np.float64)
+    vel : FloatArray = np.empty((n_t, n_b, 3), dtype = np.float64)
+    time_arr : FloatArray = np.empty((n_t, ), dtype = np.float64)
+    iteration : int = 0
+    # Start loading
+    for file in files_arr: 
+        print('Loading: ' + file)
+        # load data
+        mass, pos[iteration * N_iter : (iteration + 1) * N_iter, :, :], vel[
+            iteration * N_iter : (iteration + 1) * N_iter, :, :], time_arr[
+            iteration * N_iter : (iteration + 1) * N_iter] = get_data(path = path+ '/' + file, step = step_size)
+        iteration += 1
+    return mass, pos, vel, time_arr
 
 class G_evolution(G_bodies):
     def __init__(self, objects : G_bodies, time_arr : FloatArray = np.empty(0, dtype = np.float64), 
@@ -205,7 +246,7 @@ class G_evolution(G_bodies):
         print(f'file name and path is {self.__directory + self.__file}')
         pass
 
-    def __len__(self) -> tuple[int, int]:
+    def shape(self) -> tuple[int, int]:
         """ Returns (Number of evolution moments, number of bodies) """
         return (self.__evolution_moments.shape[0], self.mass.shape[0])
 
@@ -218,6 +259,18 @@ class G_evolution(G_bodies):
     def update_dir_name(self, custom_name : str = "") -> None:
         """ update output directory name """
         self.__directory = project_naming(special_name = custom_name)
+        pass
+
+    def get_pos(self) -> FloatArray:
+        return self.__pos
+
+    def get_vel(self) -> FloatArray:
+        return self.__vel
+    
+    def update_init_conditions(self, obj : G_bodies):
+        self.mass = obj.mass
+        self.__pos = obj.get_pos()
+        self.__vel = obj.get_vel()
         pass
 
     def get_file(self) -> tuple[str, str]:
@@ -266,8 +319,8 @@ class G_evolution(G_bodies):
         self.set_time_range(sol.t)
         # Unify data
         pos_t, vel_t = (
-            sol.y[3 * self.__len__()[1]:].T.reshape((self.__len__()[0], self.__len__()[1], 3)), 
-            sol.y[:3 * self.__len__()[1]].T.reshape((self.__len__()[0], self.__len__()[1], 3)))
+            sol.y[3 * self.shape()[1]:].T.reshape((self.shape()[0], self.shape()[1], 3)), 
+            sol.y[:3 * self.shape()[1]].T.reshape((self.shape()[0], self.shape()[1], 3)))
         return pos_t, vel_t 
     
     def solve_rk4(self, method : str = '', 
@@ -333,6 +386,7 @@ class G_evolution(G_bodies):
         # from the moment right before delete data and solve again with step lower by some times.
         #================================#
         __evolution_moments_True: FloatArray = np.copy(self.__evolution_moments)
+        __body_sys_Tue = G_bodies(self.mass, self.__pos, self.__vel)
         N_iter : int = int(np.ceil(self.__evolution_moments.shape[0] / max_data_amount))
         for iteration in trange(N_iter):
             self.set_time_range(__evolution_moments_True[(iteration) * max_data_amount:(iteration + 1) * max_data_amount])
@@ -344,10 +398,13 @@ class G_evolution(G_bodies):
             # Choose name for a new HDF5 file, create it and save data into it 
             self.update_file_name()
             save_data(self.__directory + '/' + self.__file, self.mass, pos_t, vel_t, self.__evolution_moments)
+            # Update IC
+            self.update_init_conditions(obj = G_bodies(self.mass, pos_t[-1,:,:], vel_t[-1,:,:])) 
             # finally clear memory
             del pos_t
             del vel_t
         # Set back true time array massive
         self.set_time_range(__evolution_moments_True)
-        # create a file with simulation results info
+        self.update_init_conditions(obj = __body_sys_Tue) 
+        # Future dev: Create a file with simulation results info
         pass

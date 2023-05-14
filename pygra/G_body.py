@@ -1,7 +1,7 @@
 #===============================#
 #                               #
 #             PyGra             #
-#                         v1.00 #
+#                         v1.02 #
 #===============================#
 #  ::Python N-body Simuation::  #
 #===============================#
@@ -95,6 +95,12 @@ class G_body:
             print("Wrong meaning of the distance")
         finally:
             return p
+        
+    def get_pos(self) -> FloatArray:
+        return self.pos
+
+    def get_vel(self) -> FloatArray:
+        return self.vel
     
     def debug_print(self) -> None:
         """ Debug method. Print out properties of created object """
