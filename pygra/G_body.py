@@ -127,8 +127,7 @@ class G_bodies(G_body):
         return np.sum(self.pos * self.mass, axis = 0) / np.sum(self.mass)
     
     def set_system_rest(self) -> None:
-        """ Choose your cordinte system as mass center that's moving 
-        the same at initial moment """
+        """ Define your cordinte system speed as mass center speed at initial moment """
         V_sys : FloatArray = self.mass * self.vel / np.sum(self.mass)
         self.vel -= V_sys
         pass
@@ -293,6 +292,7 @@ def get_Period_orb(bodies_1: G_body, bodies_2: G_body,
     M2 : np.float64 = np.sum(bodies_2.mass)
     distance : np.float64 = np.sqrt(np.sum(
         (bodies_1.get_mass_center() - bodies_2.get_mass_center())**2))
-    # full formula is 2 * np.pi * np.sqrt( sm_axis**3 / (G * (M1 + M2)) ) / time_delta, 
+    # full formula is 2 * np.pi * np.sqrt( sm_axis**3 / (G * (M1 + M2)) ) [s], 
     # where sm_axis is semi-major axis for in resting system for one of the bodies  
-    return 2 * np.pi * np.sqrt( (distance/(1. + ecc))**3 / (G * (M1 + M2)) ) / time_delta
+    # [kyr] = 10**10 [s]
+    return 2 * np.pi * np.sqrt( (distance/(1. + ecc))**3 / (G * (M1 + M2)) ) / 10**10
