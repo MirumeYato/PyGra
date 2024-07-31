@@ -4,7 +4,8 @@ This is an object oriented software for N-body simulation with Docker support on
 
 
 ## Usage:
-Users can run this software as Python JupyterBook in Docker container using Vscode features or just install python 3 and libraries as usual. More information about how to do it with Docker can be found in article -- https://jessitron.com/2021/09/09/minimum-path-to-a-jupyter-notebook-in-vscode/
+Users can run this software as Python JupyterBook in Docker container using Vscode features or just install Python 3 and libraries as usual. More information about how to do it with Docker can be found in article -- https://jessitron.com/2021/09/09/minimum-path-to-a-jupyter-notebook-in-vscode/ . Clone repository and do same stages but using Dockerfile from this project instead. All of your files will be available out of the container and this way just simplifies installation processes. 
+
 
 ## Package structure:
 `debug` - directory for debug scripts (where users  can check functionality and make speed tests)
