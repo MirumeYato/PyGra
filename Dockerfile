@@ -29,6 +29,6 @@ RUN pip install jupyter
 
 RUN pip install --no-cache-dir --upgrade pip setuptools
 
-RUN pip install --no-cache-dir tqdm ipython Pillow numba
+RUN pip install --no-cache-dir tqdm ipython Pillow numba matplotlib scipy pandas h5py numbalsoda
 
 EXPOSE 8888

@@ -13,7 +13,16 @@
 
 from __future__ import annotations
 
+import os
 import sys
+#===============================#
+# Get the directory where the script is located
+PATH = os.path.dirname(os.path.abspath(__file__))
+# Get the directory above the current directory
+PATH = os.path.abspath(os.path.join(PATH, '..'))
+# adding PATH to the system paths
+sys.path.insert(0, PATH)
+#===============================#
 
 from typing import Type, Union
 import numpy as np
@@ -22,40 +31,59 @@ from tqdm import trange
 from time import sleep
 from matplotlib import pyplot as plt
 
-# adding Folder_2/subfolder to the system path
-sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
 from pygra.parallel_acc import getPE_numba
 
+#===============================#
+# PreDefined types
 FloatArray = npt.NDArray[np.float64]
 
+#===============================#
+# Constants
+# Newton's Gravitational Constant # [km⋅M_⊙**(-1)⋅(km/s)**2]
+CONST_GRAV = np.float64(3.086 * 10**13 / 233.0) # approx 4.3009172706*3.086*10**10
+
+#===============================#
 
 class G_body:
-    """General class for one object"""
+    """
+    General class for one object
+    -------
+
+    Parameters
+    -------
+    ``pos``: FloatArray
+        positions in [km]
+    ``vel``: FloatArray
+        velosities in [km/s]
+    ``mass``: FloatArray
+        masses in [M⊙]
+    """
     __softening : np.float64 = np.float64(1.e8)
-    # Newton's Gravitational Constant # km⋅M⊙−1⋅(km/s)**2
-    __G : np.float64 = np.float64(3.086 * 10**13 / 233.0) # approx 4.3009172706*3.086*10**10
-    def __init__(self, mass : FloatArray, pos : FloatArray, 
-                 vel : FloatArray = np.zeros((1,3), dtype = np.float64)) -> None:        
-        # positions in [km]
-        self.pos : FloatArray = pos
-        # velosities in [km/s]
-        self.vel : FloatArray = vel
-        # masses in [M⊙]
+    __G : np.float64 = CONST_GRAV 
+    def __init__(
+            self, 
+            mass : FloatArray, 
+            pos  : FloatArray, 
+            vel  : FloatArray = np.zeros((1,3), dtype = np.float64)
+        ) -> None:  
+
+        self.pos  : FloatArray = pos
+        self.vel  : FloatArray = vel
         self.mass : FloatArray = mass
         pass
 
     # Add bodies to common class 
     def __add__(self, other : G_body) -> G_bodies:
-        new_pos : FloatArray = np.append(self.pos, other.pos, axis = 0)
-        new_vel : FloatArray = np.append(self.vel, other.vel, axis = 0)
+        new_pos  : FloatArray = np.append(self.pos,  other.pos,  axis = 0)
+        new_vel  : FloatArray = np.append(self.vel,  other.vel,  axis = 0)
         new_mass : FloatArray = np.append(self.mass, other.mass, axis = 0)
-        return G_bodies(new_mass,new_pos,new_vel)
+        return G_bodies(new_mass, new_pos, new_vel)
     
     def set_constants(self, softening : np.float64, G : np.float64 = __G) -> None:
         """
         If you need special parameters change it here. 
         
-        G [km⋅M_⊙^-1⋅(km/s)**2] -- is gravitational constant (it will be better not to change it)
+        G [km⋅M_⊙**(-1)⋅(km/s)**2] -- is gravitational constant (it will be better not to change it)
         softening [km] -- In this simulation objects goes though another and do not merge (for pg version 1.00).
         So this parameter helps when objects goes too close to each other, so infinity numbers not occured. 
         Usually this number at range of 10**6 - 10**8 km
@@ -64,16 +92,16 @@ class G_body:
         self.__softening : np.float64 = softening
         pass
 
-    def get_G (self) -> np.float64:
+    def get_G(self) -> np.float64:
         """ Returns G constant """        
         return self.__G
     
-    def get_softening (self) -> np.float64:
+    def get_softening(self) -> np.float64:
         """ Returns meaning of softening """        
         return self.__softening
     
     def get_mass_center(self) -> FloatArray:
-        """ for G_body cases returns positin coordinats of this body """
+        """ for G_body cases returns position coordinats of this body """
         return self.pos
     
     def get_KE(self) -> FloatArray:

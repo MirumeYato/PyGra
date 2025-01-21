@@ -1,33 +1,35 @@
-// For format details, see https://aka.ms/devcontainer.json. For config options, see the
-// README at: https://github.com/devcontainers/templates/tree/main/src/docker-existing-dockerfile
+// .devcontainer/devcontainer.json
 {
-	"name": "Existing Dockerfile",
+	"name": "PyGra Container",
+	
+	// Tell VS Code to build from your local Dockerfile
 	"build": {
-		// Sets the run context to one level up instead of the .devcontainer folder.
-		"context": "..",
-		// Update the 'dockerFile' property if you aren't using the standard 'Dockerfile' filename.
-		"dockerfile": "../Dockerfile"
+	  "dockerfile": "../Dockerfile"
+	  // If Dockerfile is in the parent folder relative to this .devcontainer folder
+	  // Adjust the path if needed. 
+	  // For example, if your Dockerfile is in the same folder, just "dockerfile": "Dockerfile"
 	},
+
 	"customizations": {
 		"vscode": {
 			"extensions": [
 				"ms-toolsai.jupyter"
 			]
 		}
-	}
-
-	// Features to add to the dev container. More info: https://containers.dev/features.
-	// "features": {},
-
-	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [],
-
-	// Uncomment the next line to run commands after the container is created.
-	// "postCreateCommand": "cat /etc/os-release",
-
-	// Configure tool-specific properties.
-	// "customizations": {},
-
-	// Uncomment to connect as an existing user other than the container default. More info: https://aka.ms/dev-containers-non-root.
-	// "remoteUser": "devcontainer"
-}
+	},
+  
+	// Pass the GPU flag (the equivalent of --gpus all)
+	"runArgs": [
+	  "--gpus=all"
+	],
+  
+	// Forward any ports you need, e.g., Jupyter Notebook's default 8888
+	"forwardPorts": [8888],
+	
+	// Optionally override any command in the Dockerfile if you don't want 
+	// the container to immediately run jupyter. 
+	// "overrideCommand": false,
+  
+	// If you want to open VS Code as 'root' inside the container (optional)
+	"remoteUser": "root"
+  }
