@@ -12,7 +12,16 @@
 
 from __future__ import annotations
 
+import os
 import sys
+#===============================#
+# Get the directory where the script is located
+PATH = os.path.dirname(os.path.abspath(__file__))
+# Get the directory above the current directory
+PATH = os.path.abspath(os.path.join(PATH, '..'))
+# adding PATH to the system paths
+sys.path.insert(0, PATH)
+#===============================#
 
 from typing import Type
 from tqdm import trange
@@ -27,10 +36,10 @@ from numba import types
 from typing import Type
 import numpy.typing as npt
 
-# adding project folder to the system path
-sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
 from pygra.parallel_acc import getAcc_numba, getPE_numba
 
+#===============================#
+# PreDefined types
 FloatArray = npt.NDArray[np.float64]
 
 

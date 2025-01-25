@@ -12,8 +12,17 @@
 #===============================#
 
 from __future__ import annotations
-import sys
+
 import os
+import sys
+#===============================#
+# Get the directory where the script is located
+PATH = os.path.dirname(os.path.abspath(__file__))
+# Get the directory above the current directory
+PATH = os.path.abspath(os.path.join(PATH, '..'))
+# adding PATH to the system paths
+sys.path.insert(0, PATH)
+#===============================#
 
 import numpy as np
 from typing import Type
@@ -28,14 +37,12 @@ from matplotlib import pyplot as plt
 from os import listdir
 from os.path import isfile, join
 
-# adding Folder_2/subfolder to the system path
-sys.path.insert(0, '/workspaces/Jupyter_Dockerbook/')
 from pygra.G_body import *
 from pygra.G_solver import *
 
-
+#===============================#
+# PreDefined types
 FloatArray = npt.NDArray[np.float64]
-
 
 def Evolution_help() -> None:
     """ This is short introduction function into G_evolution """
