@@ -1,5 +1,5 @@
-# Use an official NVIDIA CUDA runtime image
-FROM nvidia/cuda:12.0.0-runtime-ubuntu22.04
+# Use an official NVIDIA CUDA devel image
+FROM nvidia/cuda:12.0.0-devel-ubuntu22.04
 
 # Set a non-interactive mode for APT
 ENV DEBIAN_FRONTEND=noninteractive
@@ -7,6 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Install Python3, pip and git
 RUN apt-get update && \
     apt-get install -y python3 python3-pip git && \
+    # apt-get install nvidia-cuda-toolkit && \
     rm -rf /var/lib/apt/lists/*
 
 # Upgrade pip/setuptools first
